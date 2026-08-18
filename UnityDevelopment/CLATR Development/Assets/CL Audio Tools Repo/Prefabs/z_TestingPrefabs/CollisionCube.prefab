@@ -1,0 +1,555 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1227197966080626
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4212342331901738}
+  - component: {fileID: 33987132098919720}
+  - component: {fileID: 65342191992586430}
+  - component: {fileID: 23253672075340832}
+  - component: {fileID: 82757727960417978}
+  - component: {fileID: 114150966770876996}
+  - component: {fileID: 169489859083052644}
+  - component: {fileID: 54001434383112454}
+  - component: {fileID: 114958749379828738}
+  - component: {fileID: 114270118120932896}
+  - component: {fileID: 5648971211418312998}
+  - component: {fileID: -1741253600603744636}
+  m_Layer: 0
+  m_Name: CollisionCube
+  m_TagString: SoundObject
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4212342331901738
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227197966080626}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 3.3, z: 0}
+  m_LocalScale: {x: 0.7, y: 0.7, z: 0.7}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &33987132098919720
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227197966080626}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!65 &65342191992586430
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227197966080626}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!23 &23253672075340832
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227197966080626}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 4294967295
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 10303, guid: 0000000000000000f000000000000000, type: 0}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 0
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!82 &82757727960417978
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227197966080626}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 24300002, guid: f25d8b6a9b5234e48b50d36547540ea2,
+    type: 2}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 8300000, guid: fdecfb9080713462ca307b425a5543dc, type: 3}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 1
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 750
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 0
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 0
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 0
+--- !u!114 &114150966770876996
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227197966080626}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab745d0607df84ece99af060a6267981, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  implementationNotes: 
+  randomVolume: 0.11
+  randomPitch: 0.11
+  reverseChance: 0
+  minStartDelay: 0
+  maxStartDelay: 0
+  minStartPosition: 0
+  maxStartPosition: 1
+  syncClipPositionToScheduledTime: 0
+  volumeEnvelope: {fileID: 0}
+  envelopeStopsSampler: 0
+  legatoMode: 2
+  retriggerEnvelopeOnLegato: 1
+  retriggerEventModulatorsOnLegato: 1
+  allowNewClipsInLegato: 0
+  clipSource: 0
+  audioClip: {fileID: 8300000, guid: 8897e4c479d904608875c80a2f7fe317, type: 3}
+  singleSamplerZone: {fileID: 0}
+  zoneMap: {fileID: 0}
+  zoneControlSource: 0
+  zoneRangeIntReference:
+    intReferenceSelection: 0
+    intProcessor: {fileID: 0}
+    intVariable: {fileID: 0}
+    localInt: 0
+  volumeZoneRange:
+    filterStyle: 0
+    filterRepeatedValues: 0
+    curve: 0
+    inputMin: 0
+    inputMax: 1
+    outputMin: 0
+    outputMax: 100
+    displayInputMin: 0
+    displayInputMax: 1
+    displayOutputMin: 0
+    displayOutputMax: 100
+    showCustomRanges: 0
+  pitchZoneRange:
+    filterStyle: 0
+    filterRepeatedValues: 0
+    curve: 0
+    inputMin: 0
+    inputMax: 3
+    outputMin: 0
+    outputMax: 100
+    displayInputMin: 0
+    displayInputMax: 1
+    displayOutputMin: 0
+    displayOutputMax: 100
+    showCustomRanges: 0
+--- !u!169 &169489859083052644
+AudioLowPassFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227197966080626}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_LowpassResonanceQ: 1
+  lowpassLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.18645455
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 0
+--- !u!54 &54001434383112454
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227197966080626}
+  serializedVersion: 5
+  m_Mass: 0.4
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
+--- !u!114 &114958749379828738
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227197966080626}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10861cc133737470db745bed8571076a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  implementationNotes: 
+  sampler: {fileID: 114150966770876996}
+  filter: {fileID: 169489859083052644}
+  tagFilter: {fileID: 0}
+  playMode: 0
+  velocityThreshold: 0.2
+  cooldownTime: 0.5
+  volumeMode: 1
+  pitchMode: 1
+  filterMode: 1
+  fixedVolume: 1
+  fixedPitch: 1
+  fixedFilter: 20000
+  collisionVelocityMonitor: 0
+  volumeScaler:
+    filterStyle: 0
+    filterRepeatedValues: 0
+    curve: 2
+    inputMin: 0
+    inputMax: 15.818813
+    outputMin: 0.09090908
+    outputMax: 1
+    displayInputMin: 0
+    displayInputMax: 20
+    displayOutputMin: 0
+    displayOutputMax: 1
+    showCustomRanges: 0
+  pitchScaler:
+    filterStyle: 0
+    filterRepeatedValues: 0
+    curve: 1
+    inputMin: 0
+    inputMax: 20
+    outputMin: 0.941687
+    outputMax: 1.1879113
+    displayInputMin: 0
+    displayInputMax: 20
+    displayOutputMin: 0
+    displayOutputMax: 2
+    showCustomRanges: 0
+  filterScaler:
+    filterStyle: 0
+    filterRepeatedValues: 0
+    curve: 2
+    inputMin: 0
+    inputMax: 17.473867
+    outputMin: 6929.3643
+    outputMax: 18357.934
+    displayInputMin: 0
+    displayInputMax: 20
+    displayOutputMin: 0
+    displayOutputMax: 20000
+    showCustomRanges: 1
+--- !u!114 &114270118120932896
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227197966080626}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef0ff24360c304602a677fa95c1bf337, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  lengthOfExistance: 10
+--- !u!114 &5648971211418312998
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227197966080626}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dc6ec0a9008f42ba826f4c79e07691d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CLATR.Runtime::CLATR.AHDSREnvelopeDataComponent
+  implementationNotes: 
+  envelopeData:
+    startMode: 0
+    peak: 1
+    attack: 0.09
+    hold: 0
+    decay: 0.75
+    sustain: 0
+    release: 0.5
+    attackCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 3
+        outSlope: 1
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    decayCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 1
+        outSlope: 1
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.21156439
+        value: 0.3055325
+        inSlope: -1.3538204
+        outSlope: -1.3538204
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    releaseCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 1
+        outSlope: 1
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.16214243
+        value: 0.24710584
+        inSlope: -0.86068994
+        outSlope: -0.86068994
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.12475181
+      - serializedVersion: 3
+        time: 1
+        value: 0.026184082
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    peakMaxDisplay: 1
+    attackMaxDisplay: 10
+    holdMaxDisplay: 10
+    decayMaxDisplay: 10
+    releaseMaxDisplay: 10
+--- !u!114 &-1741253600603744636
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227197966080626}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75f19106c04a84095a30339d704a809f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CLATR.Runtime::CLATR.EnvelopeToSamplerMods
+  implementationNotes: 
+  envelopeDataSource: 1
+  envelopeDataAsset: {fileID: 0}
+  envelopeDataComponent: {fileID: 5648971211418312998}
+  interpolationStyle: 1
+  sampler: {fileID: 114150966770876996}
+  triggerFromSampler: 1
+  updateRate: 0
+  target: 1
+  remapOutputValue: 0
+  outputStart: 0
+  outputEnd: 1
+  controlSamplerStop: 0
+  releaseExtendsSamplerStop: 1

@@ -1,0 +1,68 @@
+﻿// CLATR - CL Audio Tools for Unity
+// Copyright (c) 2018-2026 Christopher Lane
+// Licensed under the MIT License. See LICENSE at the repository root.
+
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CLATR
+{
+	[AddComponentMenu("CLATR/Modulation/Float to HighPass Filter Mod")]
+	public class FloatToHPFilterMod : MonoBehaviour
+	{
+		/// <summary>
+        /// Text area where notes about the specific instance's implementation. 
+        /// It's helpful in a modular system like this to leave notes about what a specific component is being used for.
+        /// </summary>
+        [SerializeField]
+        [TextArea]
+        private string implementationNotes;
+
+		[SerializeField]
+		private FloatReference floatInput;
+        
+		[SerializeField]
+		private AudioHighPassFilter filter;
+
+        /// <summary>
+        /// The minimum output value for the frequency cutoff.
+        /// </summary>
+		[Range(0.0f, 22000.0f)]
+		public float outputMin = 0.0f;
+
+        /// <summary>
+		/// The maximum output value for the frequency cutoff.
+        /// </summary>
+		[Range(0.0f, 22000.0f)]
+		public float outputMax = 22000.0f;
+
+		[SerializeField]
+		private ValueFilter inputFilter = new ValueFilter();
+
+		private void Awake()
+		{
+			inputFilter.filterStyle = ValueFilter.FilterStyle.Clamp;
+		}
+		void Start()
+		{
+			filter = CLATRRuntimeTools.FindNearbyInstanceOfClass<AudioHighPassFilter>(this, filter);
+		}
+
+		void Update()
+		{
+			float newInput = floatInput.Value;
+			if (inputFilter.ProcessInput(ref newInput))
+			{
+				if (inputFilter.filterStyle == ValueFilter.FilterStyle.Bypass)
+                {
+                    filter.cutoffFrequency = newInput;
+                }
+                else
+                {
+                    filter.cutoffFrequency = CLMath.ScaleValue(newInput, inputFilter.inputMin, inputFilter.inputMax, outputMin, outputMax);
+                }			
+			}
+		}
+	}
+}

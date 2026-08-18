@@ -1,0 +1,81 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ebab4c30f279446dea31f6b9d43d37d6, type: 3}
+  m_Name: MenuMusic
+  m_EditorClassIdentifier: 
+  featureMode: 0
+  musicLayerAssignments:
+  - musicLayer:
+      name: base
+      playMode: 0
+      intensityRanges:
+      - rangeMin: 0
+        rangeMax: 45
+      audioClip: {fileID: 8300000, guid: 3c6582331d997408fbdf187e3896a2a7, type: 3}
+      fadeStyle: 1
+      startFadeTime: 0
+      stopFadeTime: 0
+      startDelay: 0
+      stopDelay: 0
+      fadeUpTime: 0
+      fadeDownTime: 0
+      fadeUpDelay: 0
+      fadeDownDelay: 0
+      transitionSource: 0
+      transitionsData: {fileID: 0}
+      transitionsVolume: 0
+      layerVolume: 1
+    volumeGroup: 0
+  - musicLayer:
+      name: party
+      playMode: 0
+      intensityRanges:
+      - rangeMin: 27
+        rangeMax: 76
+      audioClip: {fileID: 8300000, guid: e002401ad091b4a36bab45ba4acb16e3, type: 3}
+      fadeStyle: 0
+      startFadeTime: 0
+      stopFadeTime: 0
+      startDelay: 0
+      stopDelay: 0
+      fadeUpTime: 0
+      fadeDownTime: 0
+      fadeUpDelay: 0
+      fadeDownDelay: 0
+      transitionSource: 0
+      transitionsData: {fileID: 0}
+      transitionsVolume: 0
+      layerVolume: 1
+    volumeGroup: 0
+  - musicLayer:
+      name: solo
+      playMode: 0
+      intensityRanges:
+      - rangeMin: 86
+        rangeMax: 100
+      audioClip: {fileID: 8300000, guid: a5759355ed7ce461e9ca6b95f39402d3, type: 3}
+      fadeStyle: 1
+      startFadeTime: 0
+      stopFadeTime: 0
+      startDelay: 0
+      stopDelay: 0
+      fadeUpTime: 0
+      fadeDownTime: 0
+      fadeUpDelay: 0
+      fadeDownDelay: 0
+      transitionSource: 0
+      transitionsData: {fileID: 0}
+      transitionsVolume: 0
+      layerVolume: 1
+    volumeGroup: 0
+  simpleFadeTime: 0
+  sharedTransitions: {fileID: 0}

@@ -1,0 +1,97 @@
+# CLATR — CL Audio Tools for Unity
+
+A script library of audio tools for Unity: samplers, envelopes, modulation, DSP,
+music playback, analysis, and audio triggers.
+
+- **Current version:** 2.0.0
+- **Developed against:** Unity 6 (6000.5.7f1)
+- **Namespace:** `CLATR`
+- **Quick guide:** [`Documentation/`](Documentation/)
+
+> This README is a starting point — the usage section below is a stub to fill in
+> before publishing.
+
+## Modules
+
+The library is packaged for the Unity Package Manager at
+[`Packages/com.christopherlane.clatr`](Packages/com.christopherlane.clatr), with runtime
+code under `Runtime/` and editor code under `Editor/`:
+
+| Folder | Area |
+| --- | --- |
+| `Samplers` | Sampler voices and zone maps |
+| `Envelopes` | AHDSR envelopes |
+| `Modulation` | Modulation system and pitch modulation |
+| `DSP` | Envelope processing and signal work |
+| `MusicPlayer` | Playlists, transitions, music channels |
+| `MusicBasics` | Musical primitives |
+| `Analysis` | Amplitude and velocity tracking |
+| `Triggers` | Audio trigger components |
+| `Variables` | Runtime variable assets |
+| `AssetCreation` | Asset creation helpers |
+| `Utilities` | Shared helpers, enums, attributes |
+
+Editor tooling (custom inspectors and property drawers) lives alongside in `Editor/`.
+
+## Installation
+
+In Unity, open **Window → Package Manager → + → Install package from git URL…** and enter:
+
+```
+https://bitbucket.org/chrisofthelane/clatr.git?path=Packages/com.christopherlane.clatr
+```
+
+To pin a specific release, append a tag (for example `#v2.0.0`). You can also add the
+same URL directly to your project's `Packages/manifest.json` under `dependencies`.
+
+### Manual install
+
+If you would rather not use the Package Manager, download the latest
+`CLATR_AudioTools.unitypackage` from this repository's **Downloads** section and
+import it with **Assets → Import Package → Custom Package…**. It installs to
+`Assets/CLATR/`.
+
+Pick one route or the other. Both install the same files with the same asset GUIDs,
+so a project containing both gets duplicate types and will not compile — if you are
+switching between them, delete the old copy first.
+
+### Either way
+
+CLATR builds two assemblies: `CLATR.Runtime` (all platforms, auto-referenced) and
+`CLATR.Editor` (editor only). Scripts in `Assets/` can use the `CLATR` namespace
+without extra setup; if your code lives in its own assembly definition, add a
+reference to `CLATR.Runtime`.
+
+## Usage
+
+_TODO: minimal getting-started example._
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) — contributions
+are accepted under the DCO, so commits need a `Signed-off-by` line.
+
+## License
+
+CLATR is released under the [MIT License](LICENSE) — free for commercial use,
+including in closed-source games, with no obligation to open-source your own code.
+
+The only requirement is attribution: the copyright notice and license text must be
+included with copies or substantial portions of the software. In practice, keeping
+the header comment at the top of the source files satisfies this.
+
+"CLATR" and "CL Audio Tools" are names of this project. The MIT license covers the
+code, not the project name — see [Trademark](#trademark).
+
+### Third-party content
+
+CLATR has no third-party code dependencies. The bundled test audio in
+`TestAssets/AudioFiles` (`PinkNoise.wav`, `WhiteNoise.wav`) was generated
+procedurally for this project and is covered by the same MIT license.
+
+### Trademark
+
+The MIT license grants rights to the code. It does not grant rights to the CLATR
+or CL Audio Tools names or branding. Forks and derivative works are welcome, but
+please distribute them under a different name to avoid confusion about origin
+and support.

@@ -1,0 +1,43 @@
+﻿// CLATR - CL Audio Tools for Unity
+// Copyright (c) 2018-2026 Christopher Lane
+// Licensed under the MIT License. See LICENSE at the repository root.
+
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CLATR
+{
+    public class CLATRUnityHelpers
+    {
+        public static void CopyAudioSourceSettings(AudioSource original, AudioSource destination, bool copyClip = false)
+        {
+            destination.bypassEffects = original.bypassEffects;
+            destination.bypassListenerEffects = original.bypassListenerEffects;
+            destination.bypassReverbZones = original.bypassReverbZones;
+            destination.dopplerLevel = original.dopplerLevel;
+            destination.SetCustomCurve(AudioSourceCurveType.CustomRolloff, original.GetCustomCurve(AudioSourceCurveType.CustomRolloff));
+            destination.SetCustomCurve(AudioSourceCurveType.ReverbZoneMix, original.GetCustomCurve(AudioSourceCurveType.ReverbZoneMix));
+            destination.SetCustomCurve(AudioSourceCurveType.SpatialBlend, original.GetCustomCurve(AudioSourceCurveType.SpatialBlend));
+            destination.SetCustomCurve(AudioSourceCurveType.Spread, original.GetCustomCurve(AudioSourceCurveType.Spread));
+            destination.maxDistance = original.maxDistance;
+            destination.minDistance = original.minDistance;
+            destination.outputAudioMixerGroup = original.outputAudioMixerGroup;
+            destination.panStereo = original.panStereo;
+            destination.pitch = original.pitch;
+            destination.priority = original.priority;
+            destination.reverbZoneMix = original.reverbZoneMix;
+            destination.rolloffMode = original.rolloffMode;
+            destination.spatialBlend = original.spatialBlend;
+            destination.spatialize = original.spatialize;
+            destination.spatializePostEffects = original.spatializePostEffects;
+            destination.spread = original.spread;
+            destination.tag = original.tag;
+            destination.velocityUpdateMode = original.velocityUpdateMode;
+            destination.volume = original.volume;
+            destination.enabled = original.enabled;
+
+            if (copyClip) destination.clip = original.clip;
+        }
+    }
+}

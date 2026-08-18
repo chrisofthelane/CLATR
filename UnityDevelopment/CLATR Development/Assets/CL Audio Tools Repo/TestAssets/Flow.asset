@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ebab4c30f279446dea31f6b9d43d37d6, type: 3}
+  m_Name: Flow
+  m_EditorClassIdentifier: 
+  featureMode: 0
+  musicLayerAssignments:
+  - musicLayer:
+      name: Layer 1
+      playMode: 0
+      intensityRanges:
+      - rangeMin: 0
+        rangeMax: 33
+      audioClip: {fileID: 8300000, guid: 76360b27c49b24f149bd6628d73bcdf4, type: 3}
+      fadeStyle: 0
+      startFadeTime: 0
+      stopFadeTime: 0
+      startDelay: 0
+      stopDelay: 0
+      fadeUpTime: 0
+      fadeDownTime: 0
+      fadeUpDelay: 0
+      fadeDownDelay: 0
+      transitionSource: 0
+      transitionsData: {fileID: 0}
+      transitionsVolume: 0
+      volumeSliderDisplay: 1
+    volumeGroup: 0
+  - musicLayer:
+      name: Layer 2
+      playMode: 0
+      intensityRanges:
+      - rangeMin: 34
+        rangeMax: 66
+      audioClip: {fileID: 8300000, guid: f93b9b5c6a83846eaa7b43d280fec59f, type: 3}
+      fadeStyle: 0
+      startFadeTime: 0
+      stopFadeTime: 0
+      startDelay: 0
+      stopDelay: 0
+      fadeUpTime: 0
+      fadeDownTime: 0
+      fadeUpDelay: 0
+      fadeDownDelay: 0
+      transitionSource: 0
+      transitionsData: {fileID: 0}
+      transitionsVolume: 0
+      volumeSliderDisplay: 1
+    volumeGroup: 0
+  - musicLayer:
+      name: Layer 3
+      playMode: 0
+      intensityRanges:
+      - rangeMin: 67
+        rangeMax: 100
+      audioClip: {fileID: 8300000, guid: 40c2511497b39478c980c54af9c3fc81, type: 3}
+      fadeStyle: 0
+      startFadeTime: 0
+      stopFadeTime: 0
+      startDelay: 0
+      stopDelay: 0
+      fadeUpTime: 0
+      fadeDownTime: 0
+      fadeUpDelay: 0
+      fadeDownDelay: 0
+      transitionSource: 0
+      transitionsData: {fileID: 0}
+      transitionsVolume: 0
+      volumeSliderDisplay: 1
+    volumeGroup: 0
+  - musicLayer:
+      name: Layer Particles
+      playMode: 0
+      intensityRanges: []
+      audioClip: {fileID: 8300000, guid: d0a1d1613bcc045e4b362a6b0034837e, type: 3}
+      fadeStyle: 0
+      startFadeTime: 0
+      stopFadeTime: 0
+      startDelay: 0
+      stopDelay: 0
+      fadeUpTime: 0
+      fadeDownTime: 0
+      fadeUpDelay: 0
+      fadeDownDelay: 0
+      transitionSource: 0
+      transitionsData: {fileID: 0}
+      transitionsVolume: 0
+      volumeSliderDisplay: 1
+    volumeGroup: 1
+  simpleFadeTime: 2
+  sharedTransitions: {fileID: 0}
