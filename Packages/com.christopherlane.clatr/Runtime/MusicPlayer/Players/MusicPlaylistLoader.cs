@@ -32,9 +32,14 @@ namespace CLATR
 		public void InitPlaylistLoader(MusicPlaylistAsset playlistToInit)
 		{
 			playlist = playlistToInit;
-			playlistEntryCycler = CycleModeFactory.CreateIntCycle(playlist.playlistCycleMode);
-			playlistEntryCycler.Init(playlist.playlistEntries.Count);
+			playlistEntryCycler = CycleModeFactory.CreateIntCycle(playlist != null ? playlist.playlistCycleMode : CycleMode.Cycle);
+			playlistEntryCycler.Init(EntryCount());
 			RebuildSelectedTagEntries();
+		}
+
+		private int EntryCount()
+		{
+			return playlist == null || playlist.playlistEntries == null ? 0 : playlist.playlistEntries.Count;
 		}
 
         /// <summary>
@@ -43,6 +48,7 @@ namespace CLATR
 		/// <returns>The next playlist entry to play</returns>
 		public MusicPlaylistEntry GetNextPlaylistEntry()
 		{
+			if (EntryCount() == 0) return null;
 			currentPlaylistIndex = playlistEntryCycler.GetNext();
 			return playlist.playlistEntries[currentPlaylistIndex];
 		}
@@ -50,6 +56,12 @@ namespace CLATR
 		private void RebuildSelectedTagEntries()
 		{
 			selectedTagEntries.Clear();
+			if (EntryCount() == 0)
+			{
+				selectedTagEntryCycler = CycleModeFactory.CreateIntCycle(CycleMode.Cycle);
+				selectedTagEntryCycler.Init(0);
+				return;
+			}
 			foreach (var entry in playlist.playlistEntries)
             {
 				if (entry.ScenarioTag == currentlySelectedTag)
@@ -87,7 +99,7 @@ namespace CLATR
 		/// <returns>The zone volume scaling.</returns>
 		public float GetPlaylistVolume()
 		{
-			return playlist.playlistVolume;
+			return playlist != null ? playlist.playlistVolume : 1.0f;
 		}
 
 		public void SetPlaylistIndex(int index)

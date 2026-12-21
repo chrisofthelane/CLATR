@@ -75,7 +75,7 @@ namespace CLATR
 				return;
 			}
 			intervalCycler = CycleModeFactory.CreateIntCycle(cycleMode);
-            intervalCycler.Init(localIntervalSet.Intervals.Count);
+            intervalCycler.Init(localIntervalSet.Intervals != null ? localIntervalSet.Intervals.Count : 0);
 		}
 
 		/// <summary>
@@ -94,10 +94,18 @@ namespace CLATR
             switch (intervalSetSource)
             {
                 case IntervalSetSource.local:
-                    nextInterval = localIntervalSet.Intervals[intervalCycler.GetNext()] + localIntervalSet.Transposition;
+                    //No interval set (or an empty one) plays the untransposed note.
+                    if (localIntervalSet != null && localIntervalSet.Intervals != null && localIntervalSet.Intervals.Count > 0)
+                    {
+                        if (intervalCycler == null) ReInitLocalIntervals();
+                        nextInterval = localIntervalSet.Intervals[intervalCycler.GetNext()] + localIntervalSet.Transposition;
+                    }
                     break;
                 case IntervalSetSource.shared:
-                    nextInterval = sharedIntervalSet.GetNextInterval();
+                    if (sharedIntervalSet != null)
+                    {
+                        nextInterval = sharedIntervalSet.GetNextInterval();
+                    }
                     break;
             }
 

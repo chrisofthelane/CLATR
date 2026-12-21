@@ -53,6 +53,22 @@ the project.
 - Commit Unity `.meta` files alongside the assets they describe. They carry the
   asset GUIDs, and dropping them breaks references for everyone else.
 
+## Tests
+
+The package's tests live in `Packages/com.christopherlane.clatr/Tests/`
+(`Editor/` for EditMode, `Runtime/` for PlayMode). The development project
+lists the package under `testables` in `Packages/manifest.json`, so they show
+up in its Test Runner window (**Window > General > Test Runner**). Run them
+from the command line with the Unity CLI:
+
+```sh
+unity test "UnityDevelopment/CLATR Development" --mode EditMode
+unity test "UnityDevelopment/CLATR Development" --mode PlayMode
+```
+
+Add tests for new logic where you can, especially code that does not need an
+audio device.
+
 ## Releasing
 
 This section is for maintainers cutting a release.
@@ -96,14 +112,15 @@ files are rewritten and the git commands are printed for you to run yourself.
 4. Push the commit *and* the tag:
 
 ```
-git push origin master --follow-tags
+git push origin main --follow-tags
 ```
 
 A plain `git push` does not send tags. Every install URL pinned to `#v2.1.0` fails
 until the tag reaches the remote.
 
-5. Upload `Build/CLATR_AudioTools_v2.1.0.unitypackage` to the repository's Downloads
-   section, so the manual-install route has something to point at.
+5. Create a GitHub Release for the `v2.1.0` tag and attach
+   `Build/CLATR_AudioTools_v2.1.0.unitypackage` to it, so the manual-install route has
+   something to point at.
 
 6. Verify the published package installs from a scratch project, using the git URL
    from the README. The development project consumes the package through a local
@@ -132,7 +149,7 @@ Consequences worth knowing:
   The builder refuses to run if any are missing — open the project in Unity to
   generate them first.
 - The archive imports to `Assets/CLATR/`. The build output lives in `Build/`, which
-  is ignored; it is published to Downloads rather than committed.
+  is ignored; it is attached to the GitHub Release rather than committed.
 - The two routes install the same GUIDs, so they **cannot be used together** in one
   project. Installing both produces duplicate types and a GUID clash. Anyone
   switching between them must remove the old copy first, and this belongs in the

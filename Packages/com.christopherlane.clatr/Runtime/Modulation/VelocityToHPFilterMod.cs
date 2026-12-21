@@ -47,6 +47,8 @@ namespace CLATR
 
 		void Update()
 		{
+			if (tracker == null || filter == null) return;
+
 			float newInput = tracker.GetAverage();
 			if (inputFilter.ProcessInput(ref newInput))
 			{

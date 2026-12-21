@@ -20,6 +20,9 @@ namespace CLATR
 
         public void DistributeAcrossX(int start = 0, int end = 100)
 		{
+			//Nothing to distribute (and avoids dividing by zero) for an empty map.
+			if (zoneAssignments == null || zoneAssignments.Count == 0) return;
+
 			int currentX = start;
 			int distributionInterval = (end - start) / zoneAssignments.Count;
 
@@ -36,6 +39,9 @@ namespace CLATR
 
 		public void DistributeAcrossY(int start = 0, int end = 100)
         {
+            //Nothing to distribute (and avoids dividing by zero) for an empty map.
+            if (zoneAssignments == null || zoneAssignments.Count == 0) return;
+
             int currentY = start;
             int distributionInterval = (end - start) / zoneAssignments.Count;
 

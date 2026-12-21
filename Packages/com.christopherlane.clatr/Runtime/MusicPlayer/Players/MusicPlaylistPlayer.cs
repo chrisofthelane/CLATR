@@ -163,6 +163,16 @@ namespace CLATR
 		private double alertTime;
 		private double currentClipLength;
 
+		/// <summary>
+		/// Set by Play() so the next end-of-track evaluation knows it should start a track rather than react to one ending.
+		/// </summary>
+		private bool startRequested;
+
+		/// <summary>
+		/// Set when the next entry has already been chosen (e.g. by PlayByScenarioTag), so it is not advanced a second time.
+		/// </summary>
+		private bool nextEntryPrepared;
+
         /// <summary>
         /// Used to fetch clips from entries when requested.
         /// </summary>
@@ -214,7 +224,11 @@ namespace CLATR
                     //No active entry, setup playback and start.
 					if (currentEntry == null)
 					{
-						SetupNextPlayingEntry();
+						//PlayByScenarioTag/PlayByPlaylistEntryName may already have chosen the entry; don't advance past it.
+						if (!nextEntryPrepared || nextEntryToPlay == null)
+						{
+							SetupNextPlayingEntry();
+						}
 						PlayNextPlaylistItem(endingTime);
 					}
                     //Changing entries here, stop the old one and start the next.
@@ -227,9 +241,9 @@ namespace CLATR
 					else
 					{
 						// If the deck is playing, just repeat, otherwise start one up.
-						if (currentPlayDeck.IsPlaying())
-						{
-							RepeatCurrentPlaylistItem();	
+						if (currentPlayDeck != null && currentPlayDeck.IsPlaying())
+							{
+								RepeatCurrentPlaylistItem();	
 						}
 						else
 						{
@@ -239,15 +253,33 @@ namespace CLATR
 					break;
 				case TrackEndBehavior.ProgressToNextTrack:
 					StopCurrentDeck(endingTime);
-					SetupNextPlayingEntry();
+					if (!nextEntryPrepared || nextEntryToPlay == null)
+					{
+						SetupNextPlayingEntry();
+					}
 					PlayNextPlaylistItem(endingTime);
 					break;
 				case TrackEndBehavior.StopAfterPlaying:
-					StopCurrentDeck(endingTime);
-					currentEntry = null;
-					isPlaying = false;
+					if (startRequested)
+					{
+						//A play was requested: start the chosen entry once. The next evaluation (at its end) stops it.
+						if (!nextEntryPrepared || nextEntryToPlay == null)
+						{
+							SetupNextPlayingEntry();
+						}
+						StopCurrentDeck(endingTime);
+						PlayNextPlaylistItem(endingTime);
+					}
+					else
+					{
+						StopCurrentDeck(endingTime);
+						currentEntry = null;
+						isPlaying = false;
+					}
 					break;
 			}
+			startRequested = false;
+			nextEntryPrepared = false;
 		}
 
 		/// <summary>
@@ -258,11 +290,12 @@ namespace CLATR
 		/// <param name="scheduledTime">DSP time to start playback.</param>
 		public bool PlayByScenarioTag(MusicScenarioTag tag, double scheduledTime = 0)
 		{
-			if (playlist.HasEntryWithTag(tag))
+			if (playlist != null && playlist.HasEntryWithTag(tag))
 			{
 				trackSelectionMode = TrackSelectionMode.Tag;
                 requestedTagToPlay = tag;
 				SetupNextPlayingEntry();
+				nextEntryPrepared = true;
                 Play(scheduledTime);
 				return true;
 			}
@@ -279,7 +312,7 @@ namespace CLATR
 		/// <param name="scheduledTime">DSP time to start playback.</param>
 		public bool PlayByPlaylistEntryName(string playlistEntryNameToPlay, double scheduledTime = 0)
 		{
-			int indexToPlay = playlist.GetEntryIndexWithName(playlistEntryNameToPlay);
+			int indexToPlay = playlist != null ? playlist.GetEntryIndexWithName(playlistEntryNameToPlay) : -1;
 			if (indexToPlay != -1)
 			{
 				trackSelectionMode = TrackSelectionMode.Manual;
@@ -325,30 +358,33 @@ namespace CLATR
 					nextEntryToPlay = playlistLoader.GetPlaylistEntryByScenarioTag(requestedTagToPlay);
 					break;
 				case TrackSelectionMode.Manual:
-					nextEntryToPlay = playlist.playlistEntries[manualPlaylistIndex];
+					nextEntryToPlay = GetNumberOfPlaylistEntries() > 0 ? playlist.playlistEntries[manualPlaylistIndex] : null;
 					break;
 			}
 		}
 
 		private void PlayNextPlaylistItem(double scheduledTime = 0)
 		{
+			if (playbackDeckA == null || playbackDeckB == null) return;
 			SwitchCurrentPlayDeck();
 
 			nextStartTime = scheduledTime;         
 
-			if (nextEntryToPlay != null)
+			if (nextEntryToPlay != null && nextEntryToPlay.Clip != null)
 			{
 				currentPlayDeck.LoadClip(nextEntryToPlay.Clip);
 				currentPlayDeck.Play(nextEntryToPlay.Volume, scheduledTime: nextStartTime);
                             
 				currentEntry = nextEntryToPlay;
 				currentEntryName = currentEntry.EntryName;
-				currentClipLength = currentEntry.Clip.samples / (double)AudioSettings.outputSampleRate;
+				//timeSamples and Clip.samples are in the clip's own sample rate, not the output rate.
+				double clipFrequency = currentEntry.Clip.frequency > 0 ? currentEntry.Clip.frequency : AudioSettings.outputSampleRate;
+				currentClipLength = currentEntry.Clip.samples / clipFrequency;
 
 				if (nextStartTime < AudioSettings.dspTime)
 				{
 					//If the clip was synced to play as if started earlier before the current time, adjust the ending time to be the adjusted time remaining.
-                    double timeRemainingInClip = (currentEntry.Clip.samples - currentPlayDeck.AudioSource().timeSamples) / (double)AudioSettings.outputSampleRate;
+                    double timeRemainingInClip = (currentEntry.Clip.samples - currentPlayDeck.AudioSource().timeSamples) / clipFrequency;
 					endingTime = AudioSettings.dspTime + timeRemainingInClip;
                     
 					//If it's a looping clip about to end, assume we want another loop added to the end time.
@@ -378,6 +414,13 @@ namespace CLATR
 
 		private void BuildPlaybackChannels()
 		{
+			if (playbackDeckPrefab == null || playbackDeckPrefab.GetComponent<SimpleSampler>() == null)
+			{
+				Debug.LogError("Music Playlist Player: the playback deck prefab must be assigned and have a SimpleSampler on it.", this);
+				enabled = false;
+				return;
+			}
+
 			GameObject playbackDecksObject = new GameObject();
 			playbackDecksObject.transform.parent = transform;
 			playbackDecksObject.name = "Music Playback Decks";
@@ -442,9 +485,11 @@ namespace CLATR
 
 			playlist = newPlaylist;
 			playlistLoader.InitPlaylistLoader(playlist);
+			nextEntryToPlay = null;
+			nextEntryPrepared = false;
 
-			playbackDeckA.SetMasterVolume(volume * playlist.playlistVolume);
-			playbackDeckB.SetMasterVolume(volume * playlist.playlistVolume);
+			if (playbackDeckA != null) playbackDeckA.SetMasterVolume(volume * playlistLoader.GetPlaylistVolume());
+			if (playbackDeckB != null) playbackDeckB.SetMasterVolume(volume * playlistLoader.GetPlaylistVolume());
 
 			currentPlayDeck = playbackDeckA;
 
@@ -476,8 +521,8 @@ namespace CLATR
         /// <param name="scheduledTime">When to execute the stop.</param>
 		public void StopAll(double scheduledTime = 0, float releaseTimeOverride = 0f)
 		{
-			playbackDeckA.Stop(scheduledTime, releaseTimeOverride);
-			playbackDeckB.Stop(scheduledTime, releaseTimeOverride);
+			if (playbackDeckA != null) playbackDeckA.Stop(scheduledTime, releaseTimeOverride);
+			if (playbackDeckB != null) playbackDeckB.Stop(scheduledTime, releaseTimeOverride);
 			currentEntryName = "";
 			currentEntry = null;
 			nextEntryToPlay = null;
@@ -523,6 +568,7 @@ namespace CLATR
 		{         
 			// If a scheduled time is given (ie, non-zero), we can use that to sync the clip/playback. Otherwise, start now (.dspTime)
             endingTime = scheduledTime > 0 || scheduledTime < 0 ? scheduledTime : AudioSettings.dspTime;
+			startRequested = true;
 			if (playRequestsImmediately)
             {
 				ProcessNextTrackStartStop();
@@ -543,9 +589,9 @@ namespace CLATR
 		public override void SetVolume(float newVolume)
 		{
 			volume = newVolume;
-			float newDeckVolume = volume * playlist.playlistVolume; 
-			playbackDeckA.SetMasterVolume(newDeckVolume);
-			playbackDeckB.SetMasterVolume(newDeckVolume);
+			float newDeckVolume = volume * (playlist != null ? playlist.playlistVolume : 1.0f);
+			if (playbackDeckA != null) playbackDeckA.SetMasterVolume(newDeckVolume);
+			if (playbackDeckB != null) playbackDeckB.SetMasterVolume(newDeckVolume);
 		}
 
 		public override float GetVolume(){
@@ -562,7 +608,12 @@ namespace CLATR
 					intensityVolumeModulator.SetValue(CLMath.NormalizedFloatToVolumeCurve(newIntensity * 0.01f)); //Scale intensity from 0-100 to 0.0-1.0
 					return;
 				case IntensityDestination.PlaylistPosition:
-					ManualPlaylistIndex = (int)CLMath.ScaleValue(newIntensity, 0, 100, 0, GetNumberOfPlaylistEntries());
+					//Map 0-100 onto entry indices 0..count-1. Clamp so intensity 100 selects the last entry rather than wrapping to the first.
+					int entryCount = GetNumberOfPlaylistEntries();
+					if (entryCount > 0)
+					{
+						ManualPlaylistIndex = Mathf.Clamp(Mathf.FloorToInt(Mathf.Clamp(newIntensity, 0, 100) * 0.01f * entryCount), 0, entryCount - 1);
+					}
 					return;
 				case IntensityDestination.FloatVariable:
 					if (intensityFloatVariable) intensityFloatVariable.Value = newIntensity;

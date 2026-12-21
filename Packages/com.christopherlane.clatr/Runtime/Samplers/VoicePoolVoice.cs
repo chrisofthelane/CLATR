@@ -23,6 +23,14 @@ namespace CLATR
 			this.audioEnvelope = samplerObject.GetComponent<AHDSRAudioEnvelope>();
 		}
 
+		/// <summary>
+		/// True once the voice's GameObject has been destroyed, e.g. along with an object it was attached to via PlayOnObject.
+		/// </summary>
+		public bool IsDestroyed()
+		{
+			return samplerObject == null || sampler == null;
+		}
+
 		public CLATRSampler Sampler()
 		{
 			return sampler;

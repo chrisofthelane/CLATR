@@ -35,7 +35,17 @@ public class RangedAHDSREnvelopeDataDrawer : PropertyDrawer
         EditorGUI.indentLevel++;
 
         MoveToNextLine();
-		SerializedProperty AHDSREnvelopeDataProp = property.FindPropertyRelative("envelopeData");
+		SerializedProperty AHDSREnvelopeDataProp = FindEnvelopeDataProperty(property);
+		if (AHDSREnvelopeDataProp == null)
+		{
+			EditorGUI.HelpBox(currentRect, "No AHDSREnvelopeData named 'envelopeData' found next to this ranged envelope.", MessageType.Warning);
+			MoveToNextLine();
+			EditorGUI.indentLevel = startingIndent;
+			EditorGUI.EndProperty();
+			numberOfPropertyLines = lineNumber;
+			return;
+		}
+
 
 		EditorGUI.PropertyField(currentRect, AHDSREnvelopeDataProp.FindPropertyRelative("startMode"), new GUIContent("Start Mode", "Method used when new Envelope starts are requested:\n\n" +
                                                                     "Catch: Move from current envelope value towards the Attack value.\n\n" +
@@ -139,6 +149,21 @@ public class RangedAHDSREnvelopeDataDrawer : PropertyDrawer
         EditorGUI.EndProperty();
 
 		numberOfPropertyLines = lineNumber;
+    }
+
+    /// <summary>
+    /// RangedAHDSREnvelopeData does not serialize its own base envelope; the base AHDSREnvelopeData lives next to it,
+    /// as an "envelopeData" field on the same asset or component. Look there (and inside, for forward compatibility).
+    /// </summary>
+    static SerializedProperty FindEnvelopeDataProperty(SerializedProperty property)
+    {
+	    SerializedProperty nested = property.FindPropertyRelative("envelopeData");
+	    if (nested != null) return nested;
+
+	    string path = property.propertyPath;
+	    int lastDot = path.LastIndexOf('.');
+	    string siblingPath = lastDot >= 0 ? path.Substring(0, lastDot + 1) + "envelopeData" : "envelopeData";
+	    return property.serializedObject.FindProperty(siblingPath);
     }
 
     public override float GetPropertyHeight(SerializedProperty property, GUIContent label)

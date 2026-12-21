@@ -62,6 +62,31 @@ namespace CLATR
         
 		public float playDelay = 0.0f;
 	
+        private static bool applicationIsQuitting;
+
+		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+		private static void ResetQuitFlag()
+		{
+			//Supports Enter Play Mode without a domain reload.
+			applicationIsQuitting = false;
+			Application.quitting -= OnApplicationQuitting;
+			Application.quitting += OnApplicationQuitting;
+		}
+
+		private static void OnApplicationQuitting()
+		{
+			applicationIsQuitting = true;
+		}
+
+		/// <summary>
+		/// OnDestroy/OnDisable also run when a scene unloads or the application quits. Spawning a new voice object then
+		/// would leak it into the next scene (or log errors on quit), so only play for genuine gameplay destroys/disables.
+		/// </summary>
+		private bool CanSpawnDuringTeardown()
+		{
+			return !applicationIsQuitting && gameObject.scene.isLoaded;
+		}
+
         private void Start()
 		{
 			if (playBehavior == PlayBehavior.OnStart)
@@ -72,7 +97,7 @@ namespace CLATR
 
 		private void OnDestroy()
 		{
-			if (playBehavior == PlayBehavior.OnDestroy)
+			if (playBehavior == PlayBehavior.OnDestroy && CanSpawnDuringTeardown())
 			{
 				PlaySound();
 			}
@@ -88,7 +113,7 @@ namespace CLATR
 
         private void OnDisable()
         {
-            if (playBehavior == PlayBehavior.OnDisable)
+            if (playBehavior == PlayBehavior.OnDisable && CanSpawnDuringTeardown())
             {
                 PlaySound();
             }
@@ -123,6 +148,14 @@ namespace CLATR
 					voice.transform.rotation = transform.rotation;
 					break;
 				case PlayLocation.thisObjectAttached:
+					if (playBehavior == PlayBehavior.OnDestroy || playBehavior == PlayBehavior.OnDisable)
+					{
+						//This object is going away (or inactive); a voice parented to it would be destroyed or silenced too.
+						//Play where it was instead.
+						voice.transform.position = transform.position;
+						voice.transform.rotation = transform.rotation;
+						break;
+					}
 					voice.transform.SetParent(transform);
 					voice.transform.localPosition = Vector3.zero;
 					voice.transform.localRotation = Quaternion.identity;
@@ -154,6 +187,14 @@ namespace CLATR
             {
                 sampler.LoadClip(audioClip);
             }
+
+			if (play2D)
+			{
+				//Force 2D on the voice's AudioSource. When play2D is off, the voice prefab's own 3D settings are kept.
+				AudioSource voiceSource = voice.GetComponent<AudioSource>();
+				if (voiceSource != null) voiceSource.spatialBlend = 0f;
+			}
+
 			sampler.Play(volume, pitch, scheduledTime: AudioSettings.dspTime + playDelay);
             if (stopBehavior == StopBehavior.playTimeInSeconds)
             {

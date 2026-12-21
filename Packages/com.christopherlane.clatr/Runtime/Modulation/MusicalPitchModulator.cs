@@ -97,6 +97,7 @@ namespace CLATR
    
 			foreach (var sampler in triggeringSamplers)
 			{
+				if (sampler == null || sampler.samplerEventDispatcher == null) continue;
 				sampler.samplerEventDispatcher.OnSamplerWillRequestPlay += TriggerNextPitchModulation;
 			}
    
@@ -110,7 +111,8 @@ namespace CLATR
 		public void ReInitLocalIntervals()
 		{
 			intervalCycler = CycleModeFactory.CreateIntCycle(cycleMode);
-            intervalCycler.Init(localIntervalSet.Intervals.Count);
+			//The local set may legitimately be empty or unassigned (for example when using a shared interval set).
+            intervalCycler.Init(localIntervalSet != null && localIntervalSet.Intervals != null ? localIntervalSet.Intervals.Count : 0);
 		}
 
 
@@ -126,9 +128,11 @@ namespace CLATR
 			switch(intervalSetSource)
 			{
 				case IntervalSetSource.local:
-					if (localIntervalSet != null)
+					if (localIntervalSet != null && localIntervalSet.Intervals != null && localIntervalSet.Intervals.Count > 0)
 					{
-						nextInterval = localIntervalSet.Intervals[intervalCycler.GetNext()];	
+						if (intervalCycler == null) ReInitLocalIntervals();
+						//Include the set's own transposition, matching SharedIntervalSet and MusicalSamplerTrigger.
+						nextInterval = localIntervalSet.Intervals[intervalCycler.GetNext()] + localIntervalSet.Transposition;
 					}               
 					break;
 				case IntervalSetSource.shared:
@@ -148,11 +152,13 @@ namespace CLATR
 		{
 			foreach (CLATRSampler sampler in triggeringSamplers)
             {
+				if (sampler == null || sampler.samplerEventDispatcher == null) continue;
 				sampler.samplerEventDispatcher.OnSamplerWillRequestPlay -= TriggerNextPitchModulation;
             }
 
 			foreach (GameObject destination in pitchDestinations)
             {
+				if (destination == null) continue;
 				if (samplerModulationType == SamplerModulationType.Event)
                 {
 					IEventPitchModulationDestination pitchDestination = destination.GetComponent<IEventPitchModulationDestination>();

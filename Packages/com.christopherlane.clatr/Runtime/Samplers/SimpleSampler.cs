@@ -99,6 +99,16 @@ namespace CLATR
 
 		Coroutine scheduledStopCoroutine;
 		Coroutine scheduledReleaseCoroutine;
+		Coroutine scheduledAttackCoroutine;
+		//DSP time at which the pending delayed envelope attack is due.
+		double scheduledAttackDspTime;
+
+		//Set in Start. Play-on-awake waits for Start (so other components can register modulators in their Awake),
+		//then behaves like AudioSource.playOnAwake and plays again whenever the component is re-enabled.
+		bool hasStarted;
+		//Set if Play is called before Start (typically by whoever just instantiated this voice). That request wins:
+		//play-on-awake must not replace it with a default note a frame later.
+		bool playRequestedBeforeStart;
 		const float sampler_stop_delay = 0.1f;
 
 		
@@ -157,9 +167,18 @@ namespace CLATR
 				volumeEnvelope.envelopeEventDispatcher.OnEnvelopeDidStop += StopSamplerFromEnvelope;
 			}
 			
-			if (playOnAwake)
+			if (playOnAwake && hasStarted)
 			{
 				//Do not pre-select a clip here - Play() does it, and doing both double-advances the cycler.
+				Play();
+			}
+		}
+
+		private void Start()
+		{
+			hasStarted = true;
+			if (playOnAwake && !playRequestedBeforeStart)
+			{
 				Play();
 			}
 		}
@@ -176,6 +195,12 @@ namespace CLATR
 				if (!audioSource.isPlaying)
 				{
 					//TODO: Consider whether this should be a Stop() call, which will trigger events.
+					//A delayed attack that is already due (its coroutine can lag the DSP clock) must not start the envelope
+					//on a sampler that has finished. One still in the future is left alone: the note hasn't started yet.
+					if (AudioSettings.dspTime >= scheduledAttackDspTime)
+					{
+						CancelScheduledAttack();
+					}
 					if (volumeEnvelope && volumeEnvelope.IsEnveloping())
 					{
 						volumeEnvelope.StopEnvelope();
@@ -191,6 +216,7 @@ namespace CLATR
 			StopAllCoroutines();
 			scheduledStopCoroutine = null;
 			scheduledReleaseCoroutine = null;
+			scheduledAttackCoroutine = null;
 			
 			if (envelopeStopsSampler && volumeEnvelope)
 			{
@@ -229,6 +255,7 @@ namespace CLATR
 				Debug.LogWarning("CLATR: Trying to play a sampler that is not yet initialized: " + gameObject.name, this);
 				return;
 			}
+			if (!hasStarted) playRequestedBeforeStart = true;
 			//Reset external delay before sending the play request, in case any listeners will add to the start delay.         
 			externalEventStartDelay = 0;
 			samplerEventDispatcher.SendOnSamplerWillRequestPlay();
@@ -287,17 +314,8 @@ namespace CLATR
 				return;
 			}
 			
-			// If we previously scheduled a stop command, cancel it so we don't stop our new play request.
-            if (scheduledStopCoroutine != null)
-            {
-                StopCoroutine(scheduledStopCoroutine);
-				scheduledStopCoroutine = null;
-            }
-            if (scheduledReleaseCoroutine != null)
-            {
-                StopCoroutine(scheduledReleaseCoroutine);
-				scheduledReleaseCoroutine = null;
-			}
+			// If we previously scheduled a stop command, cancel it so it does not cut this new stop request short.
+            CancelScheduledStopCoroutines();
 
             externalEventStopDelay = 0;
 			samplerEventDispatcher.SendOnSamplerWillRequestStop();
@@ -305,13 +323,41 @@ namespace CLATR
 			currentScheduledStop = scheduledTime > AudioSettings.dspTime ? scheduledTime : AudioSettings.dspTime;
             currentScheduledStop += externalEventStopDelay;
 
+            //A note scheduled to start later has a pending envelope attack. If this stop comes at or before that start,
+            //the note is cancelled outright: no release (any release under way belongs to the previous note), just end
+            //the AudioSource at the stop time. If the stop comes after it, the note still starts, then stops below.
+            bool cancelledPendingNote = false;
+            if (scheduledAttackCoroutine != null && currentScheduledStop <= scheduledAttackDspTime)
+            {
+	            CancelScheduledAttack();
+	            cancelledPendingNote = true;
+            }
+
+            if (scheduledAttackCoroutine != null && volumeEnvelope)
+            {
+	            //The envelope is still Off until its attack fires, so its state can't decide release-or-cut yet.
+	            float stopDelay = (float)(currentScheduledStop - AudioSettings.dspTime);
+	            if (volumeEnvelope.HasRelease() || releaseTimeOverride > 0)
+	            {
+		            //Decide when the stop time arrives (after the attack has started).
+		            scheduledReleaseCoroutine = StartCoroutine(DelayReleaseThenStop(stopDelay, releaseTimeOverride));
+	            }
+	            else
+	            {
+		            //No release: end the audio sample-accurately. LateUpdate stops the envelope once the AudioSource stops.
+		            ScheduleAudioSourceEnd(currentScheduledStop);
+	            }
+	            samplerEventDispatcher.SendOnSamplerDidRequestStop();
+	            return;
+            }
+
             if (volumeEnvelope && releaseTimeOverride > 0)
             {
                 volumeEnvelope.SetReleaseTimeOverride(releaseTimeOverride);
             }
 
 			// If there's a release time, don't stop immediately, trigger the release state of the envelope.
-			if (VolumeEnvelopeShouldDelayRelease())
+			if (VolumeEnvelopeShouldDelayRelease() && !cancelledPendingNote)
 			{
 				//If envelope is already releasing, just get the remaining time instead of the full release length.
 				float releaseTime = volumeEnvelope.GetState() == AHDSREnvelopeState.Release ? volumeEnvelope.RemainingSegmentTime() : volumeEnvelope.ReleaseTime();
@@ -339,7 +385,7 @@ namespace CLATR
 			{
 				if (currentScheduledStop > AudioSettings.dspTime)
 				{
-					audioSource.SetScheduledEndTime(currentScheduledStop);
+					ScheduleAudioSourceEnd(currentScheduledStop);
 					if (volumeEnvelope)
                     {
 						volumeEnvelope.StopEnvelope((float)(currentScheduledStop - AudioSettings.dspTime));
@@ -359,23 +405,16 @@ namespace CLATR
 		}
 
 		public override void CancelPendingStopRequests(){
-			if (scheduledStopCoroutine != null)
-			{
-				StopCoroutine(scheduledStopCoroutine);
-				scheduledStopCoroutine = null;
-			}
-			if (scheduledReleaseCoroutine != null)
-			{
-				StopCoroutine(scheduledReleaseCoroutine);
-				scheduledReleaseCoroutine = null;
-			}
+			CancelScheduledStopCoroutines();
+			//Non-release stops also hand the envelope a delayed stop; take that back too.
+			if (volumeEnvelope) volumeEnvelope.CancelPendingStop();
 
 			//We also need to reverse an envelope that's already started releasing.
 			if (volumeEnvelope && volumeEnvelope.GetState() == AHDSREnvelopeState.Release) {
 				volumeEnvelope.StartEnvelope();
 			}
-			//We need to cancel out any already scheduled audiosource stops, so set the scheduled stop to 24 hours from now.
-			audioSource.SetScheduledEndTime(AudioSettings.dspTime + 86000);
+			//We need to cancel out any already scheduled audiosource stops.
+			ClearScheduledAudioSourceEnd(force: true);
 		}
 
 		public override void SetStartPositionRange(float min, float max)
@@ -396,6 +435,29 @@ namespace CLATR
 		
 		#endregion
 		// END OF ISAMPLER IMPLEMENTATION
+
+		private void CancelScheduledStopCoroutines()
+		{
+			if (scheduledStopCoroutine != null)
+			{
+				StopCoroutine(scheduledStopCoroutine);
+				scheduledStopCoroutine = null;
+			}
+			if (scheduledReleaseCoroutine != null)
+			{
+				StopCoroutine(scheduledReleaseCoroutine);
+				scheduledReleaseCoroutine = null;
+			}
+		}
+
+		private void CancelScheduledAttack()
+		{
+			if (scheduledAttackCoroutine != null)
+			{
+				StopCoroutine(scheduledAttackCoroutine);
+				scheduledAttackCoroutine = null;
+			}
+		}
 
 		private void SetupSingleSamplerZone()
 		{
@@ -427,24 +489,29 @@ namespace CLATR
 		
 		private void PlayNew(float volumeScale = 1.0f, float pitchScale = 1.0f, double scheduledTime = 0, bool randomClipPosition = false)
 		{
+			// A synced start can be out of range for the clip, in which case we abort. Check that first,
+			// before touching the AudioSource or this sampler's pitch, so an aborted request leaves the current note alone.
+			int syncedSamplePosition = 0;
+            if (syncClipPositionToScheduledTime && ScheduledTimeIsNonDefault(scheduledTime) && scheduledTime < AudioSettings.dspTime)
+            {
+	            syncedSamplePosition = GetSyncedSamplePosition(scheduledTime, clipToPlay, audioSource.loop);
+	            if (syncedSamplePosition == -1)
+	            {
+		            //Requested start time was out of range for the clip, so abort playing entirely.
+		            return;
+	            }
+            }
+
 			audioSource.clip = clipToPlay;
 
-			// Determine clip position, either with random range or a synced start.
-			// We do this first in case a requested start time is invalid and we should abort early (before triggering events/modulators/envelopes).
+			// Determine pitch and playback direction before the start position: CalculateStartPosition() depends on isReversed.
+			CalculateEventPitch(pitchScale);
+			CalculatePlaybackDirection();
 
+			// Determine clip position, either the synced position or a random/ranged start.
             if (syncClipPositionToScheduledTime)
             {
-                int samplePosition = 0;
-                if (ScheduledTimeIsNonDefault(scheduledTime) && scheduledTime < AudioSettings.dspTime)
-                {
-                    samplePosition = GetSyncedSamplePosition(scheduledTime, audioSource);
-                    if (samplePosition == -1)
-                    {
-                        //Requested start time was out of range for the clip, so abort playing entirely.
-                        return;
-                    }
-                }
-                audioSource.timeSamples = samplePosition;
+                audioSource.timeSamples = syncedSamplePosition;
             }
             else
             {
@@ -456,16 +523,7 @@ namespace CLATR
             }
 
             // If we previously scheduled a stop command, cancel it so we don't stop our new play request.
-			if (scheduledStopCoroutine != null)
-			{
-				StopCoroutine(scheduledStopCoroutine);
-				scheduledStopCoroutine = null;
-			}
-			if (scheduledReleaseCoroutine != null)
-			{
-				StopCoroutine(scheduledReleaseCoroutine);
-				scheduledReleaseCoroutine = null;
-			}
+			CancelScheduledStopCoroutines();
 
 			//Scheduled times earlier than now should use now, so that a delay can still be added.
             double startTime = System.Math.Max((double)scheduledTime, AudioSettings.dspTime);
@@ -473,14 +531,15 @@ namespace CLATR
 
 			StartVolumeEnvelope(scheduledTime, startDelay);
 
-            // Determine pitch and volume settings for this event
-            CalculateEventPitch(pitchScale);
-            CalculatePlaybackDirection();
+            // Determine volume settings for this event (pitch and direction were set above)
             CalculateEventVolume(volumeScale);
             ApplyModulators();
 
             // Play the sound.
             audioSource.PlayScheduled(startTime + startDelay);
+            //Clear any end time a previous Stop scheduled on this AudioSource, so it can't cut off this new sound
+            //(matters for reused/pooled voices).
+            ClearScheduledAudioSourceEnd();
             currentScheduledStart = startTime + startDelay;
             isPlaying = true;
 			samplerEventDispatcher.SendOnSamplerDidRequestPlay();
@@ -493,20 +552,20 @@ namespace CLATR
             double startDelay = (double)Random.Range(minStartDelay, maxStartDelay) + externalEventStartDelay;
 
 			// If we previously scheduled a stop command, cancel it so we don't stop our new play request.
-			if (scheduledStopCoroutine != null)
-			{
-				StopCoroutine(scheduledStopCoroutine);
-				scheduledStopCoroutine = null;
-			}
-			if (scheduledReleaseCoroutine != null)
-			{
-				StopCoroutine(scheduledReleaseCoroutine);
-				scheduledReleaseCoroutine = null;
-			}
+			CancelScheduledStopCoroutines();
+			//Also cancel a stop already handed to the AudioSource and envelope (non-release stops schedule both).
+			ClearScheduledAudioSourceEnd();
+			if (volumeEnvelope) volumeEnvelope.CancelPendingStop();
 
 			if (retriggerEnvelopeOnLegato)
 			{
 				StartVolumeEnvelope(scheduledTime, startDelay);
+			}
+			else if (volumeEnvelope && volumeEnvelope.GetState() == AHDSREnvelopeState.Release)
+			{
+				//The stop that started this release was just cancelled. Without this, the envelope would
+				//finish releasing to silence and the sampler would keep "playing" with no sound.
+				volumeEnvelope.StartEnvelope();
 			}
 
 			// Determine pitch and volume settings for this event
@@ -546,9 +605,11 @@ namespace CLATR
 					envelopeStartDelay += (float)(scheduledTime - AudioSettings.dspTime);
 				}
 
+				CancelScheduledAttack();
 				if (envelopeStartDelay > 0)
 				{
-					StartCoroutine(DelayAttackEnvelope(envelopeStartDelay));
+					scheduledAttackCoroutine = StartCoroutine(DelayAttackEnvelope(envelopeStartDelay));
+					scheduledAttackDspTime = AudioSettings.dspTime + envelopeStartDelay;
 				}
 				else
 				{
@@ -568,9 +629,10 @@ namespace CLATR
 					clipToPlay = audioClip;
 					break;
 				case ClipSource.SamplerZone:
-					if (singleSamplerZone == null) {
+					if (singleSamplerZone == null || singleSamplerZone.samples == null || singleSamplerZone.samples.Count == 0) {
 						clipToPlay = null;
 					} else {
+						if (singleSampleZoneCycler == null) SetupSingleSamplerZone();
 						clipToPlay = singleSamplerZone.samples[singleSampleZoneCycler.GetNext()];
 						pitchScale *= singleSamplerZone.zonePitch;
 						volumeScale *= singleSamplerZone.zoneVolume;
@@ -578,9 +640,10 @@ namespace CLATR
 					}
 					break;
 				case ClipSource.ZoneMap:
-					if (zoneMap == null) {
-						clipToPlay = null;
-					} else {
+					//Clear first: if no zone covers the current range, nothing should play (rather than the previous clip).
+					clipToPlay = null;
+					if (zoneMap != null) {
+						if (zoneLoaders == null) SetupZoneMapLoaders();
 						int currentZoneRange = GetCurrentZoneRangeValue(volumeScale, pitchScale);
 						foreach (SimpleZoneSampleLoader zoneLoader in zoneLoaders)
 						{
@@ -671,22 +734,49 @@ namespace CLATR
 			}
 		}
 
+		//These delays mirror DSP-scheduled playback, which ignores Time.timeScale, so they use unscaled time.
+		//(With scaled time, pausing via timeScale = 0 would stop releases and stops from ever happening.)
 		IEnumerator DelayReleaseEnvelope(float waitInSeconds = 0)
 		{
-			yield return new WaitForSeconds(waitInSeconds);
+			yield return new WaitForSecondsRealtime(waitInSeconds);
+			scheduledReleaseCoroutine = null;
 			volumeEnvelope.ReleaseEnvelope();
-            scheduledReleaseCoroutine = null;
+		}
+
+		//Used by Stop when the note's attack has not started yet: whether to release or cut can only be decided
+		//once the stop time arrives.
+		IEnumerator DelayReleaseThenStop(float waitInSeconds, float releaseTimeOverride)
+		{
+			yield return new WaitForSecondsRealtime(waitInSeconds);
+			scheduledReleaseCoroutine = null;
+
+			if (volumeEnvelope && volumeEnvelope.IsEnveloping() && (releaseTimeOverride > 0 || volumeEnvelope.HasRelease()))
+			{
+				volumeEnvelope.ReleaseEnvelope(releaseTimeOverride);
+				float releaseTime = volumeEnvelope.GetState() == AHDSREnvelopeState.Release ? volumeEnvelope.RemainingSegmentTime() : volumeEnvelope.ReleaseTime();
+				scheduledStopCoroutine = StartCoroutine(DelaySamplerStop(releaseTime + sampler_stop_delay));
+			}
+			else
+			{
+				//The DSP and realtime clocks can drift, so the attack may not have fired yet; it must not fire after this.
+				CancelScheduledAttack();
+				audioSource.Stop();
+				if (volumeEnvelope) volumeEnvelope.StopEnvelope();
+				isPlaying = false;
+			}
 		}
 
 		IEnumerator DelayAttackEnvelope(float waitInSeconds = 0)
         {
-			yield return new WaitForSeconds(waitInSeconds);
+			yield return new WaitForSecondsRealtime(waitInSeconds);
+			scheduledAttackCoroutine = null;
 			volumeEnvelope.StartEnvelope();
         }
 
 		IEnumerator DelaySamplerStop(float waitInSeconds = 0)
 		{
-			yield return new WaitForSeconds(waitInSeconds);
+			yield return new WaitForSecondsRealtime(waitInSeconds);
+			CancelScheduledAttack();
 			audioSource.Stop();
 			isPlaying = false;
             scheduledStopCoroutine = null;
@@ -697,7 +787,7 @@ namespace CLATR
         /// </summary>
         /// <returns>The synced sample position. Returns -1 if requested position is out of range of clip.</returns>
         /// <param name="scheduledTime">Scheduled time.</param>
-		private int GetSyncedSamplePosition(double scheduledTime, AudioSource audioSourceToPlay)
+		private int GetSyncedSamplePosition(double scheduledTime, AudioClip clip, bool looping)
         {
 			double startOffsetInSeconds;
                      
@@ -712,16 +802,16 @@ namespace CLATR
 				startOffsetInSeconds = AudioSettings.dspTime - scheduledTime;	
 			}
 
-			int samplePositionToPlay = (int)(startOffsetInSeconds * audioSourceToPlay.clip.frequency);
+			int samplePositionToPlay = (int)(startOffsetInSeconds * clip.frequency);
 
             //Account for looping clips where the scheduled time might have wrapped around the clip length.
-            if (audioSourceToPlay.loop && samplePositionToPlay > audioSourceToPlay.clip.samples)
+            if (looping && samplePositionToPlay >= clip.samples)
             {
-                samplePositionToPlay = samplePositionToPlay % audioSourceToPlay.clip.samples;
+                samplePositionToPlay = samplePositionToPlay % clip.samples;
 
             }
 
-			if (samplePositionToPlay < audioSourceToPlay.clip.samples){
+			if (samplePositionToPlay < clip.samples){
 				return samplePositionToPlay;
 			} 
 			else 
@@ -762,7 +852,28 @@ namespace CLATR
 
         private void StopSamplerFromEnvelope()
 		{
+			//A new note with a delayed attack is waiting to start. The envelope that just finished belongs to the
+			//previous note, so it must not stop (and thereby cancel) the new one.
+			if (scheduledAttackCoroutine != null) return;
 			Stop();
+		}
+
+		//Unity has no call to clear a scheduled end time, so "no end" is expressed as an end time far in the future.
+		//Only set when a Stop actually scheduled an end: an end time on every play would eventually stop long loops.
+		const double NoScheduledEndSeconds = 1e9;
+		bool scheduledEndPending;
+
+		private void ScheduleAudioSourceEnd(double dspEndTime)
+		{
+			audioSource.SetScheduledEndTime(dspEndTime);
+			scheduledEndPending = true;
+		}
+
+		private void ClearScheduledAudioSourceEnd(bool force = false)
+		{
+			if (!scheduledEndPending && !force) return;
+			audioSource.SetScheduledEndTime(AudioSettings.dspTime + NoScheduledEndSeconds);
+			scheduledEndPending = false;
 		}
 	}
 }

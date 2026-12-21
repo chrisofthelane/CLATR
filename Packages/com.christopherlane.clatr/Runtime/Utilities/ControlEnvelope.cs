@@ -74,7 +74,15 @@ namespace CLATR
 		float segmentTimeElapsed;
 		float segmentProgress;
 
-		void Init()
+		public ControlEnvelope()
+		{
+			Init();
+		}
+
+		/// <summary>
+		/// Resets the envelope to Off, with a value of 0.
+		/// </summary>
+		public void Init()
 		{
 			state = EnvelopeState.Off;
 			segmentTimeElapsed = 0.0f;
@@ -107,7 +115,6 @@ namespace CLATR
         /// </summary>
 		public void StartEnvelope()
 		{
-			lastUpdateTime = Time.realtimeSinceStartup;
 			MoveToAttack();
 			UpdateEnvelope();
 		}
@@ -205,8 +212,7 @@ namespace CLATR
 			{
 				state = EnvelopeState.Attack;
 				value = 0.0f;
-				segmentTimeElapsed = 0.0f;
-				segmentProgress = 0.0f;
+				BeginSegmentTiming();
 			}
 		}
 
@@ -221,8 +227,7 @@ namespace CLATR
 				state = EnvelopeState.Decay;
 				value = peak;
 				decayValueRange = peak - sustain;
-				segmentTimeElapsed = 0.0f;
-				segmentProgress = 0.0f;
+				BeginSegmentTiming();
 			}
 		}
 
@@ -250,9 +255,20 @@ namespace CLATR
 				state = EnvelopeState.Release;
 				releaseStartValue = value;
 				releaseValueRange = value - releaseEndValue;
-				segmentTimeElapsed = 0.0f;
-				segmentProgress = 0.0f;
+				BeginSegmentTiming();
 			}
+		}
+
+		/// <summary>
+		/// Restarts segment timing from now. Every timed segment must call this: lastUpdateTime is not advanced
+		/// while the envelope sits in Sustain or Off, so without it the time spent sustaining would be counted
+		/// as release time, and the release would be skipped.
+		/// </summary>
+		void BeginSegmentTiming()
+		{
+			segmentTimeElapsed = 0.0f;
+			segmentProgress = 0.0f;
+			lastUpdateTime = Time.realtimeSinceStartup;
 		}
 
 		void MoveToOff()

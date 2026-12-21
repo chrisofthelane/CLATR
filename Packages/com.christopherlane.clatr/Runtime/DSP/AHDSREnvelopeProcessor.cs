@@ -131,11 +131,16 @@ namespace CLATR
 			sustainScaleAmount = peakAmount * sustainAmount;
         }
 
+        /// <summary>
+        /// <para>Overrides the release time until the next RefreshSettings() (which happens on every envelope start).</para>
+        /// <para>If the envelope is already releasing, the release restarts from its current level with the new timing.
+        /// The caller is responsible for restarting any state timer to match.</para>
+        /// </summary>
         public void SetReleaseTimeOverride(float overrideReleaseTime)
         {
             releaseTime = overrideReleaseTime;
             releaseSamples = (int)(releaseTime * AudioSettings.outputSampleRate);
-            envelopeData.DirtySettings();
+
 
             //If we're already in a release phase, restart it with the new timing.
             if (state == AHDSREnvelopeState.Release)
@@ -303,7 +308,7 @@ namespace CLATR
                         break;
                 }
 	            
-	            timestampOfSegmentStart = Time.time;
+	            timestampOfSegmentStart = Time.unscaledTime;
 
 				return attackTime;            
             }
@@ -321,7 +326,7 @@ namespace CLATR
             else
             {
 				currentScaleTarget = peakAmount;
-				timestampOfSegmentStart = Time.time;
+				timestampOfSegmentStart = Time.unscaledTime;
 
 				return holdTime;
             }
@@ -363,7 +368,7 @@ namespace CLATR
                         break;
                 }
                 
-				timestampOfSegmentStart = Time.time;
+				timestampOfSegmentStart = Time.unscaledTime;
 
 				return decayTime;
             }
@@ -375,7 +380,7 @@ namespace CLATR
 
             currentScaleAmount = sustainScaleAmount;
             currentScaleTarget = sustainScaleAmount;
-			timestampOfSegmentStart = Time.time;
+			timestampOfSegmentStart = Time.unscaledTime;
 			SetSegmentCurve(null);
 
             if (sustainScaleAmount > 0.0f)
@@ -423,7 +428,7 @@ namespace CLATR
                         break;
                 }
                 
-				timestampOfSegmentStart = Time.time;
+				timestampOfSegmentStart = Time.unscaledTime;
 
 				return releaseTime;
             }
@@ -443,7 +448,7 @@ namespace CLATR
             segmentProgress = 0;
             currentCurveValue = 0;
             SetSegmentCurve(null);
-            timestampOfSegmentStart = Time.time;
+            timestampOfSegmentStart = Time.unscaledTime;
 		}
 
 		public AHDSREnvelopeState GetState()
@@ -462,9 +467,25 @@ namespace CLATR
 			return releaseTime;
 		}
 
+        /// <summary>
+        /// Attack + hold + decay time, as this processor resolved them at the last refresh.
+        /// </summary>
+        public float GetAttackHoldDecayTime()
+        {
+            return attackTime + holdTime + decayTime;
+        }
+
+        /// <summary>
+        /// The sustain level this processor resolved at the last refresh (0-1, before peak scaling).
+        /// </summary>
+        public float GetSustainAmount()
+        {
+            return sustainAmount;
+        }
+
 		public float RemainingSegmentTime()
         {
-            float elapsedSegmentTime = Time.time - timestampOfSegmentStart;
+            float elapsedSegmentTime = Time.unscaledTime - timestampOfSegmentStart;
             switch (state)
             {
                 case AHDSREnvelopeState.Attack:

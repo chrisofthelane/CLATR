@@ -12,17 +12,17 @@ music playback, analysis, and audio triggers.
 In Unity, open **Window → Package Manager → + → Install package from git URL…** and enter:
 
 ```
-https://bitbucket.org/chrisofthelane/clatr.git?path=Packages/com.christopherlane.clatr
+https://github.com/chrisofthelane/CLATR.git?path=Packages/com.christopherlane.clatr
 ```
 
 To pin a specific release, append a tag:
 
 ```
-https://bitbucket.org/chrisofthelane/clatr.git?path=Packages/com.christopherlane.clatr#v2.0.0
+https://github.com/chrisofthelane/CLATR.git?path=Packages/com.christopherlane.clatr#v2.0.0
 ```
 
 Prefer a plain download? Grab the latest `CLATR_AudioTools.unitypackage` from the
-repository's **Downloads** section and use **Assets → Import Package → Custom
+repository's **Releases** page and use **Assets → Import Package → Custom
 Package…**; it installs to `Assets/CLATR/`. Use one route or the other, not both —
 they share asset GUIDs, so a project with both will not compile.
 
@@ -31,7 +31,7 @@ Or add the git URL directly to `Packages/manifest.json`:
 ```json
 {
   "dependencies": {
-    "com.christopherlane.clatr": "https://bitbucket.org/chrisofthelane/clatr.git?path=Packages/com.christopherlane.clatr"
+    "com.christopherlane.clatr": "https://github.com/chrisofthelane/CLATR.git?path=Packages/com.christopherlane.clatr"
   }
 }
 ```
@@ -77,7 +77,8 @@ No third-party dependencies. Requires the built-in `com.unity.modules.audio` and
 
 ## Documentation
 
-See [`Documentation/`](../../Documentation/) at the repository root for the quick guide.
+See the [user guide](../../Documentation/Guide.md) at the repository root. The original
+quick guide PDF is in the same folder.
 
 ## License
 
