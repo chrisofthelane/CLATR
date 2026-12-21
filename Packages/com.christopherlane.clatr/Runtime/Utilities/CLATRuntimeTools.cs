@@ -65,6 +65,19 @@ namespace CLATR
 			return new CLATRSearchDirection[] { CLATRSearchDirection.Parent };
 		}
 
+		/// <summary>
+		/// <para>Null check that also catches Unity's "fake null" objects.</para>
+		/// <para>For a generic T that is not constrained to UnityEngine.Object, == compares references only. In the Editor,
+		/// GetComponent can return a placeholder object for a missing component that is not reference-null, which would
+		/// end a search early and hand back an unusable object.</para>
+		/// </summary>
+		private static bool IsNull<T>(T instance) where T : class
+		{
+			if (instance == null) return true;
+			UnityEngine.Object unityObject = instance as UnityEngine.Object;
+			return !ReferenceEquals(unityObject, null) && unityObject == null;
+		}
+
         /// <summary>
         /// An alternative to GetComponent, this provides options for searching nearby objects for a match as well.
         /// </summary>
@@ -77,7 +90,7 @@ namespace CLATR
 		{
 			T bestInstance = requestedInstance;
 
-			if (bestInstance == null)
+			if (IsNull(bestInstance))
 			{
 				//Use default search directions (home, children, parent) if none provided
 				if (searchDirections == null)
@@ -102,11 +115,12 @@ namespace CLATR
 							break;
 					}
 
-					if (bestInstance != null) { break; }
+					if (!IsNull(bestInstance)) { break; }
 				}
 			}
-			if (bestInstance == null) Debug.LogWarning("No instance of type " + typeof(T).ToString() + " found to assign! From: " + callingComponent.name);
+			if (IsNull(bestInstance)) Debug.LogWarning("No instance of type " + typeof(T).ToString() + " found to assign! From: " + callingComponent.name);
             
+			if (IsNull(bestInstance)) return null;
 			return bestInstance;
 		}
 
@@ -149,11 +163,12 @@ namespace CLATR
 						break;
 				}
 
-				if (bestInstance != null) { break; }
+				if (!IsNull(bestInstance)) { break; }
 			}
 
-			if (bestInstance == null) Debug.LogWarning("No instance of type " + typeof(T).ToString() + " found to assign! From: " + callingComponent.name);
+			if (IsNull(bestInstance)) Debug.LogWarning("No instance of type " + typeof(T).ToString() + " found to assign! From: " + callingComponent.name);
 
+			if (IsNull(bestInstance)) return null;
 			return bestInstance;
 		}
 
@@ -197,11 +212,12 @@ namespace CLATR
 						break;
 				}
 
-				if (bestInstance != null) { break; }
+				if (!IsNull(bestInstance)) { break; }
 			}
 
-			if (bestInstance == null) Debug.LogWarning("No instance of type " + typeof(T).ToString() + " found to assign! From: " + objectHoldingClass.name);
+			if (IsNull(bestInstance)) Debug.LogWarning("No instance of type " + typeof(T).ToString() + " found to assign! From: " + objectHoldingClass.name);
 
+			if (IsNull(bestInstance)) return null;
 			return bestInstance;
 		}
 	}

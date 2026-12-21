@@ -116,7 +116,7 @@ public class LayeredMusicAssetEditor : Editor
 
             for (int j = 0; j < intensityRangesProp.arraySize; ++j)
             {
-                CLATREditorTools.MinMaxRangedIntSlider(new GUIContent("Range " + (j+1), "The range of intensity values that will trigger playing this SoundBank."),
+                CLATREditorTools.MinMaxRangedIntSlider(new GUIContent("Range " + (j+1), "The range of intensity values that will trigger playing this layer."),
                                                        intensityRangesProp.GetArrayElementAtIndex(j).FindPropertyRelative("rangeMin"),
                                                        intensityRangesProp.GetArrayElementAtIndex(j).FindPropertyRelative("rangeMax"),
                                             0, 100);

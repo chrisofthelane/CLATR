@@ -16,10 +16,6 @@ namespace CLATR
             destination.bypassListenerEffects = original.bypassListenerEffects;
             destination.bypassReverbZones = original.bypassReverbZones;
             destination.dopplerLevel = original.dopplerLevel;
-            destination.SetCustomCurve(AudioSourceCurveType.CustomRolloff, original.GetCustomCurve(AudioSourceCurveType.CustomRolloff));
-            destination.SetCustomCurve(AudioSourceCurveType.ReverbZoneMix, original.GetCustomCurve(AudioSourceCurveType.ReverbZoneMix));
-            destination.SetCustomCurve(AudioSourceCurveType.SpatialBlend, original.GetCustomCurve(AudioSourceCurveType.SpatialBlend));
-            destination.SetCustomCurve(AudioSourceCurveType.Spread, original.GetCustomCurve(AudioSourceCurveType.Spread));
             destination.maxDistance = original.maxDistance;
             destination.minDistance = original.minDistance;
             destination.outputAudioMixerGroup = original.outputAudioMixerGroup;
@@ -32,6 +28,16 @@ namespace CLATR
             destination.spatialize = original.spatialize;
             destination.spatializePostEffects = original.spatializePostEffects;
             destination.spread = original.spread;
+
+            //Custom curves are copied after their scalar counterparts (spatialBlend, spread, reverbZoneMix):
+            //setting one of those scalars replaces the matching curve with a flat one, which would discard the copied curve.
+            destination.SetCustomCurve(AudioSourceCurveType.CustomRolloff, original.GetCustomCurve(AudioSourceCurveType.CustomRolloff));
+            destination.SetCustomCurve(AudioSourceCurveType.ReverbZoneMix, original.GetCustomCurve(AudioSourceCurveType.ReverbZoneMix));
+            destination.SetCustomCurve(AudioSourceCurveType.SpatialBlend, original.GetCustomCurve(AudioSourceCurveType.SpatialBlend));
+            destination.SetCustomCurve(AudioSourceCurveType.Spread, original.GetCustomCurve(AudioSourceCurveType.Spread));
+
+            //Note: tag is a GameObject property, not an AudioSource setting. It is copied so pooled voices carry the
+            //same tag as the template (useful with tag-based filtering), and this changes the destination GameObject's tag.
             destination.tag = original.tag;
             destination.velocityUpdateMode = original.velocityUpdateMode;
             destination.volume = original.volume;

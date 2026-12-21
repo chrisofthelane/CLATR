@@ -66,11 +66,53 @@ namespace CLATR
         /// </summary>
 		public float returnToHomeSpeedInSeconds;
 
+		/// <summary>
+		/// Lerp using unscaled time, so smoothing keeps running when Time.timeScale is 0 (e.g. while paused).
+		/// Useful when the smoothed value drives audio, which keeps playing in real time.
+		/// Requires the Update rate: Unity does not run FixedUpdate at all while Time.timeScale is 0.
+		/// </summary>
+		public bool useUnscaledTime;
+
+		private float DeltaTime
+		{
+			get
+			{
+				if (updateRate == UpdateRate.FixedUpdate)
+				{
+					return useUnscaledTime ? Time.fixedUnscaledDeltaTime : Time.fixedDeltaTime;
+				}
+				return useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+			}
+		}
+
 		private float currentTarget;
 		private float currentLerpedValue;
         
 		private bool newTargetReceived;
 		private bool movingToHome;
+		//Timed mode: the lerp reached its target while the input was still being held there, so the return home
+		//waits until the input stops.
+		private bool holdingAtTarget;
+		//When a held (repeated, filtered-out) input value last arrived.
+		private float lastHeldInputTime = float.NegativeInfinity;
+		/// <summary>
+		/// How long a held input may go without arriving before it counts as released. Long enough to bridge input that
+		/// arrives at a different rate from this smoother's updates (e.g. FixedUpdate input with an Update smoother).
+		/// </summary>
+		private const float HeldInputTimeoutSeconds = 0.1f;
+
+		private float CurrentTime
+		{
+			get { return useUnscaledTime ? Time.unscaledTime : Time.time; }
+		}
+
+		private bool InputIsHeld()
+		{
+			return CurrentTime - lastHeldInputTime <= HeldInputTimeoutSeconds;
+		}
+		//The last target that passed the input filter.
+		private float lastAcceptedTarget;
+		private bool hasAcceptedTarget;
 
 		private float startingLerpValue;
 		private float lerpTimeRemaining;
@@ -124,11 +166,11 @@ namespace CLATR
 			//NOTE: This approach is frame-rate dependent.
 			if (returnToHomeValue && !newTargetReceived)
 			{
-				currentLerpedValue = Mathf.Lerp(currentLerpedValue, homeValue, lerpSpeedAsDampenFactor * Time.deltaTime);
+				currentLerpedValue = Mathf.Lerp(currentLerpedValue, homeValue, lerpSpeedAsDampenFactor * DeltaTime);
 			}
 			else
 			{
-				currentLerpedValue = Mathf.Lerp(currentLerpedValue, currentTarget, lerpSpeedAsDampenFactor * Time.deltaTime);
+				currentLerpedValue = Mathf.Lerp(currentLerpedValue, currentTarget, lerpSpeedAsDampenFactor * DeltaTime);
 				newTargetReceived = false;
 			}
 		}
@@ -139,7 +181,7 @@ namespace CLATR
 			{
 				currentLerpedValue = Mathf.Lerp(currentTarget, startingLerpValue, lerpTimeRemaining / lerpTimeTotal);
 
-				lerpTimeRemaining -= Time.deltaTime;
+				lerpTimeRemaining -= DeltaTime;
                 
 				if (lerpTimeRemaining > 0f)
 				{
@@ -150,20 +192,16 @@ namespace CLATR
 				{
 					if (returnToHomeValue && !movingToHome) 
 					{
-						if (returnToHomeSpeedInSeconds > 0f)
+						if (InputIsHeld())
 						{
-							//Time elapsed, but we set home as the new target.
-                            currentTarget = homeValue;
-                            startingLerpValue = currentLerpedValue;
-                            lerpTimeRemaining = returnToHomeSpeedInSeconds;
-                            lerpTimeTotal = returnToHomeSpeedInSeconds;
-							movingToHome = true;
+							//The input is still being held at this target: stay here until it stops.
+							currentLerpedValue = currentTarget;
+							holdingAtTarget = true;
 						}
 						else
 						{
-							currentLerpedValue = homeValue;
+							StartReturnToHome();
 						}
-
 					}
 					else
 					{
@@ -172,7 +210,30 @@ namespace CLATR
 						movingToHome = false;
 					}               
 				}
-			}         
+			}
+			else if (holdingAtTarget && !InputIsHeld())
+			{
+				//The held input has stopped: head home now.
+				holdingAtTarget = false;
+				StartReturnToHome();
+			}
+		}
+
+		private void StartReturnToHome()
+		{
+			if (returnToHomeSpeedInSeconds > 0f)
+			{
+				//Time elapsed, but we set home as the new target.
+				currentTarget = homeValue;
+				startingLerpValue = currentLerpedValue;
+				lerpTimeRemaining = returnToHomeSpeedInSeconds;
+				lerpTimeTotal = returnToHomeSpeedInSeconds;
+				movingToHome = true;
+			}
+			else
+			{
+				currentLerpedValue = homeValue;
+			}
 		}
 
 		/// <summary>
@@ -180,9 +241,40 @@ namespace CLATR
 		/// </summary>
 		public void SetTarget(float newTarget)
         {
-            inputFilter.ProcessInput(ref newTarget);
+            //Respect the filter: Cull, Closed and repeated-value filtering can reject a target.
+            if (!inputFilter.ProcessInput(ref newTarget))
+            {
+	            //A repeat of the last accepted target is still live input: the value is being held.
+	            if (hasAcceptedTarget && Mathf.Approximately(newTarget, lastAcceptedTarget))
+	            {
+		            if (movingToHome)
+		            {
+			            //The input came back while heading home: return to it.
+			            ApplyTarget(newTarget);
+		            }
+		            else
+		            {
+			            //Keep holding, but don't restart the lerp: restarting every frame would keep a timed lerp from arriving.
+			            newTargetReceived = true;
+			            lastHeldInputTime = CurrentTime;
+		            }
+	            }
+	            return;
+            }
+
+            ApplyTarget(newTarget);
+        }
+
+        private void ApplyTarget(float newTarget)
+        {
+            lastAcceptedTarget = newTarget;
+            hasAcceptedTarget = true;
+            holdingAtTarget = false;
+
             currentTarget = newTarget;
             newTargetReceived = true;
+            //A new target interrupts any return-to-home in progress; once it is reached, the smoother may head home again.
+            movingToHome = false;
 
 			if (lerpMode == LerpMode.TimeInSeconds)
 			{

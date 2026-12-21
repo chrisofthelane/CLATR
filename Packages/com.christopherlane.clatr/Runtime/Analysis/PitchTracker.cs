@@ -81,19 +81,25 @@ namespace CLATR
 
 			lowestBinAllowed = CLMath.Freq2FFTIndex(lowestListeningFrequency, AudioSettings.outputSampleRate, binSize);
 			highestBinAllowed = CLMath.Freq2FFTIndex(highestListeningFrequency, AudioSettings.outputSampleRate, binSize);
+
+			//Keep the search range inside the spectrum array (a high listening frequency can map past the last bin).
+			lowestBinAllowed = Mathf.Clamp(lowestBinAllowed, 0, binSize - 1);
+			highestBinAllowed = Mathf.Clamp(highestBinAllowed, lowestBinAllowed, binSize - 1);
            
 			spectrum = new float[binSize];
 		}
 
 		private void Update()
 		{         
-			if (audioSource.isPlaying)
+			if (audioSource != null && audioSource.isPlaying)
 			{
 				UpdateCurrentPitch();
 			}
-			else
+			else if (currentPitchInHz != 0.0f)
 			{
+				//Also reset the shared float, so listeners don't keep reading the last pitch after playback stops.
 				currentPitchInHz = 0.0f;
+				pitchFloatReference.Value = currentPitchInHz;
 			}
 		}
 

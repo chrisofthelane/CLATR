@@ -25,20 +25,32 @@ namespace CLATR
 		{
 			List<int> parsedIntervals = new List<int>();
 
-			if (intervalsString.Length == 0)
+			if (string.IsNullOrWhiteSpace(intervalsString))
 			{
 				Debug.LogWarning("No interval string present");
 				parsedIntervals.Add(0);
 				return parsedIntervals;
 			}
 
-			String[] splitStrings = intervalsString.Split(' ');
+			//Split on any run of whitespace, so double, leading or trailing spaces (and tabs) don't add spurious 0 intervals.
+			String[] splitStrings = intervalsString.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
 
 			int interval;
 			for (int i = 0; i < splitStrings.Length; ++i)
 			{
-				int.TryParse(splitStrings[i], out interval);
-				parsedIntervals.Add(interval);
+				if (int.TryParse(splitStrings[i], out interval))
+				{
+					parsedIntervals.Add(interval);
+				}
+				else
+				{
+					Debug.LogWarning("Ignoring interval that is not a whole number: '" + splitStrings[i] + "'");
+				}
+			}
+
+			if (parsedIntervals.Count == 0)
+			{
+				parsedIntervals.Add(0);
 			}
 
 			return parsedIntervals;

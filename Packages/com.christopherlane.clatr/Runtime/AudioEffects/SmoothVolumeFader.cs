@@ -51,8 +51,25 @@ namespace CLATR
 
 		public FloatReference floatVariable;
 
+		//Main thread: the last target requested, compared against the control signal in LateUpdate.
 		float targetValue;
+
+		//Reinterprets a float's bits as an int (BitConverter.SingleToInt32Bits is missing on the .NET Framework profile).
+		[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit)]
+		struct FloatBits
+		{
+			[System.Runtime.InteropServices.FieldOffset(0)] public float floatValue;
+			[System.Runtime.InteropServices.FieldOffset(0)] public int intValue;
+		}
+
+		//Main thread -> audio thread hand-off. A whole fade request (target and length in samples) is packed into
+		//one long, so it is published with a single atomic write and the audio thread can never see half of one.
+		const long NoPendingRequest = long.MinValue;
+		long pendingRequest = NoPendingRequest;
+
+		//Fade state. Owned by the audio thread: the main thread never touches these after Awake.
 		double currentValue;
+		double audioTargetValue;
 		bool isMoving;
 		double stepIncrement;
 
@@ -64,6 +81,7 @@ namespace CLATR
 		{
 			volumeModulation = new FloatModulationDestination();
 			currentValue = startingValue;
+			audioTargetValue = startingValue;
             targetValue = startingValue;
 		}
         
@@ -80,7 +98,7 @@ namespace CLATR
 					controlSignal = volumeModulation.GetModulation();
 					break;
 				case ControlMode.FloatVariable:
-					controlSignal = floatVariable.Value;
+					controlSignal = floatVariable != null ? floatVariable.Value : 1.0f;
 					break;
 			}
 
@@ -93,14 +111,44 @@ namespace CLATR
 		void SetupNewTargetMove(float newTarget)
 		{
 			targetValue = newTarget;
-			float smoothingTimeInSamples = (int)(AudioSettings.outputSampleRate * smoothingTime);
-			stepIncrement = (targetValue - currentValue) / smoothingTimeInSamples;
+
+			//-0 would pack to the "no request" sentinel; it is the same volume as +0.
+			if (newTarget == 0f) newTarget = 0f;
+			int smoothingTimeInSamples = Mathf.Max(0, (int)(AudioSettings.outputSampleRate * smoothingTime));
+			FloatBits bits = new FloatBits { floatValue = newTarget };
+			long request = ((long)bits.intValue << 32) | (uint)smoothingTimeInSamples;
+			System.Threading.Interlocked.Exchange(ref pendingRequest, request);
+		}
+
+		//Audio thread: start the most recently requested fade, from wherever the fade currently is.
+		void BeginFade(long request)
+		{
+			FloatBits bits = new FloatBits { intValue = (int)(request >> 32) };
+			float newTarget = bits.floatValue;
+			int smoothingTimeInSamples = (int)(request & 0xFFFFFFFFL);
+
+			audioTargetValue = newTarget;
+			if (smoothingTimeInSamples < 1)
+			{
+				//No smoothing time (or less than one sample): jump straight to the target rather than dividing by zero.
+				currentValue = newTarget;
+				isMoving = false;
+				return;
+			}
+
+			stepIncrement = (newTarget - currentValue) / smoothingTimeInSamples;
 			direction = stepIncrement < 0 ? Direction.Negative : Direction.Positive;
-			isMoving = true;
+			isMoving = stepIncrement != 0;
 		}
 
 		void OnAudioFilterRead(float[] data, int channels)
 		{
+			long request = System.Threading.Interlocked.Exchange(ref pendingRequest, NoPendingRequest);
+			if (request != NoPendingRequest)
+			{
+				BeginFade(request);
+			}
+
 			for (int i = 0; i < data.Length; i += channels)
 			{
 				for (int j = 0; j < channels; ++j)
@@ -122,16 +170,16 @@ namespace CLATR
 			switch (direction)
 			{
 				case Direction.Negative:
-					if (currentValue < targetValue)
+					if (currentValue < audioTargetValue)
 					{
-						currentValue = targetValue;
+						currentValue = audioTargetValue;
 						isMoving = false;
 					}
 					break;
 				case Direction.Positive:
-					if (currentValue > targetValue)
+					if (currentValue > audioTargetValue)
 					{
-						currentValue = targetValue;
+						currentValue = audioTargetValue;
 						isMoving = false;
 					}
 					break;

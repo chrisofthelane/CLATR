@@ -23,6 +23,12 @@ namespace CLATR
         public abstract void StartEnvelope(float startDelay = 0f);
 		public abstract void ReleaseEnvelope(float releaseTimeOverride = 0f);
 		public abstract void StopEnvelope(float stopDelay = 0f);
+
+		/// <summary>
+		/// Cancels a delayed stop (from StopEnvelope with a delay) that has not happened yet.
+		/// Used when a sampler takes back a scheduled stop, for example on a legato retrigger.
+		/// </summary>
+		public virtual void CancelPendingStop() { }
 		public abstract float RemainingSegmentTime();
 
 		public abstract void SetAttack(float attackTime);

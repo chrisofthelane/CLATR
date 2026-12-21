@@ -38,7 +38,12 @@ namespace CLATR
 		private AHDSREnvelopeProcessor envelopeProcessor;
 		private IEnumerator envelopeSegmentTimer;
 
-		private float timestampOfSegmentStart;
+		//Delayed start/stop requests. Tracked (rather than using Invoke) so a newer request can cancel an older one;
+		//otherwise a stale delayed stop would cut off the next note, which is common with pooled voices.
+		private Coroutine pendingStartCoroutine;
+		private Coroutine pendingStopCoroutine;
+		//Time.realtimeSinceStartup at which the pending delayed start fires (-infinity when none is pending).
+		private float pendingStartTime = float.NegativeInfinity;
 
 		void Awake()
 		{
@@ -70,20 +75,18 @@ namespace CLATR
 
 		private void ProcessStart()
 		{
+			if (activeEnvelopeData == null || envelopeProcessor == null) return;
+
 			activeEnvelopeData.UpdateValues();
 
-			if (activeEnvelopeData.SettingsDirtied())
-			{
-				//Refresh in place rather than calling Init(). Init() rebuilds the processor and resets
-				//it to Off/silence, which would leave Catch and Legato unable to see where the envelope
-				//already was, and would restart every note from zero.
-				if (envelopeProcessor != null)
-				{
-					envelopeProcessor.RefreshSettings();
-				}
+			//Always re-read the settings on start. Refresh in place rather than calling Init(): Init() rebuilds
+			//the processor and resets it to Off/silence, which would leave Catch and Legato unable to see where
+			//the envelope already was, and would restart every note from zero.
+			//The data's "dirty" flag is not used here because it lives on the (possibly shared) data asset: with
+			//several voices sharing one asset, only the first voice to start would ever see it. Re-reading is cheap,
+			//picks up live edits and ranged re-rolls, and clears any one-note release override.
+			envelopeProcessor.RefreshSettings();
 
-				activeEnvelopeData.UndirtySettings();
-			}
 
 			switch (activeEnvelopeData.StartMode())
 			{
@@ -147,7 +150,6 @@ namespace CLATR
 
 		private void StartSegmentTimer(float timerLength)
 		{
-			timestampOfSegmentStart = Time.time;
 			envelopeSegmentTimer = WaitLengthOfEnvelopeSegment(timerLength);
 			StartCoroutine(envelopeSegmentTimer);
 		}
@@ -161,10 +163,114 @@ namespace CLATR
 			}
 		}
 
+		//The DSP side of the envelope runs in real time, so the state timers must too (Time.timeScale must not affect them).
 		IEnumerator WaitLengthOfEnvelopeSegment(float segmentLength)
 		{
-			yield return new WaitForSeconds(segmentLength);
+			yield return new WaitForSecondsRealtime(segmentLength);
+			envelopeSegmentTimer = null;
 			GoToNextState();
+		}
+
+		IEnumerator WaitThenProcessStart(float delay)
+		{
+			yield return new WaitForSecondsRealtime(delay);
+			pendingStartCoroutine = null;
+			pendingStartTime = float.NegativeInfinity;
+			ProcessStart();
+		}
+
+		IEnumerator WaitThenMoveToOff(float delay)
+		{
+			yield return new WaitForSecondsRealtime(delay);
+			pendingStopCoroutine = null;
+			if (envelopeProcessor != null && envelopeProcessor.GetState() != AHDSREnvelopeState.Off)
+			{
+				MoveToOff();
+			}
+		}
+
+		private void CancelPendingStart()
+		{
+			if (pendingStartCoroutine != null)
+			{
+				StopCoroutine(pendingStartCoroutine);
+				pendingStartCoroutine = null;
+			}
+			pendingStartTime = float.NegativeInfinity;
+		}
+
+		/// <summary>
+		/// Cancels a delayed stop that has not happened yet.
+		/// </summary>
+		public override void CancelPendingStop()
+		{
+			if (pendingStopCoroutine != null)
+			{
+				StopCoroutine(pendingStopCoroutine);
+				pendingStopCoroutine = null;
+			}
+		}
+
+		private void OnDisable()
+		{
+			//Unity stops coroutines when the GameObject is deactivated, but not when only this component is
+			//disabled, so stop them explicitly: stale timers must not advance or stop a later note.
+			CancelPendingStart();
+			CancelPendingStop();
+			CancelCurrentSegmentTimer();
+
+			//This is done quietly (no OnEnvelopeDidStop event), since listeners may be mid-teardown too.
+			if (envelopeProcessor == null) return;
+
+			if (!gameObject.activeInHierarchy)
+			{
+				//The whole GameObject was deactivated, which also stops its AudioSource: the note is over. Reset to Off
+				//so the next note attacks from silence instead of resuming at a stale level.
+				if (envelopeProcessor.GetState() != AHDSREnvelopeState.Off)
+				{
+					envelopeProcessor.MoveToOff();
+				}
+				return;
+			}
+
+			//Only this component was disabled, so the audio carries on. With its timers gone the envelope cannot leave a
+			//timed segment, so settle it where that segment was heading: attack/hold/decay go to sustain (or off, if there
+			//is no sustain), release goes to off. Sustain needs no timer.
+			{
+				switch (envelopeProcessor.GetState())
+				{
+					case AHDSREnvelopeState.Attack:
+					case AHDSREnvelopeState.Hold:
+					case AHDSREnvelopeState.Decay:
+						if (!envelopeProcessor.MoveToSustain())
+						{
+							envelopeProcessor.MoveToOff();
+						}
+						break;
+					case AHDSREnvelopeState.Release:
+						envelopeProcessor.MoveToOff();
+						break;
+				}
+			}
+		}
+
+		/// <summary>
+		/// If the envelope is releasing, restart the release state timer so it matches the processor's (new) release time.
+		/// </summary>
+		private void RestartReleaseTimerIfReleasing()
+		{
+			if (envelopeProcessor.GetState() != AHDSREnvelopeState.Release) return;
+
+			CancelCurrentSegmentTimer();
+			float releaseLength = envelopeProcessor.GetCurrentReleaseTime();
+			if (releaseLength > 0)
+			{
+				StartSegmentTimer(releaseLength);
+			}
+			else
+			{
+				MoveToOff();
+			}
 		}
 
 		void MoveToAttack()
@@ -253,7 +359,7 @@ namespace CLATR
 		/// <returns>The state as an EnvelopeState enum.</returns>
 		public override AHDSREnvelopeState GetState()
 		{
-			return envelopeProcessor.GetState();
+			return envelopeProcessor != null ? envelopeProcessor.GetState() : AHDSREnvelopeState.Off;
 		}
 
 		/// <summary>
@@ -265,7 +371,23 @@ namespace CLATR
 		/// </summary>
 		public override void StartEnvelope(float startDelay = 0)
 		{
-			Invoke("ProcessStart", startDelay);
+			if (envelopeProcessor == null) return;
+
+			//A new note replaces any start or stop that is still waiting to happen.
+			CancelPendingStart();
+			CancelPendingStop();
+
+			//Coroutines cannot be started on an inactive GameObject (a merely disabled component is fine); fall back to
+			//starting immediately.
+			if (startDelay > 0 && gameObject.activeInHierarchy)
+			{
+				pendingStartCoroutine = StartCoroutine(WaitThenProcessStart(startDelay));
+				pendingStartTime = Time.realtimeSinceStartup + startDelay;
+			}
+			else
+			{
+				ProcessStart();
+			}
 		}
         
 		/// <summary>
@@ -274,13 +396,22 @@ namespace CLATR
 		/// </summary>
 		public override void ReleaseEnvelope(float releaseTimeOverride = 0)
 		{
+			if (envelopeProcessor == null) return;
+
+			//A pending delayed start must not restart the envelope after it has been released.
+			CancelPendingStart();
+
             if (releaseTimeOverride > 0)
             {
+	            //If already releasing, the processor restarts its release with the new time; keep the timer in step.
                 envelopeProcessor.SetReleaseTimeOverride(releaseTimeOverride);
+                RestartReleaseTimerIfReleasing();
             }
 
-			//Check if already releasing, to prevent extending a release by restarting it.         
-			if (envelopeProcessor.GetState() != AHDSREnvelopeState.Release)
+			//Check if already releasing, to prevent extending a release by restarting it.
+			//Off has nothing to release.
+			AHDSREnvelopeState state = envelopeProcessor.GetState();
+			if (state != AHDSREnvelopeState.Release && state != AHDSREnvelopeState.Off)
 			{
 				MoveToRelease();	
 			}
@@ -292,10 +423,29 @@ namespace CLATR
 		/// </summary>      
 		public override void StopEnvelope(float stopDelay = 0)
 		{
-			if (envelopeProcessor.GetState() != AHDSREnvelopeState.Off)
+			if (envelopeProcessor == null) return;
+
+			//Replace any earlier delayed stop with this one.
+			CancelPendingStop();
+
+			if (stopDelay > 0 && gameObject.activeInHierarchy)
 			{
-				Invoke("MoveToOff", stopDelay);	
-			}         
+				//A delayed start due at or after this stop would otherwise begin a note that never stops.
+				if (pendingStartCoroutine != null && pendingStartTime >= Time.realtimeSinceStartup + stopDelay)
+				{
+					CancelPendingStart();
+				}
+				pendingStopCoroutine = StartCoroutine(WaitThenMoveToOff(stopDelay));
+			}
+			else
+			{
+				//An immediate stop also cancels a start that has not happened yet.
+				CancelPendingStart();
+				if (envelopeProcessor.GetState() != AHDSREnvelopeState.Off)
+				{
+					MoveToOff();
+				}
+			}
 		}
 
 		/// <summary>
@@ -315,12 +465,14 @@ namespace CLATR
 		/// </summary>
 		public override bool IsEnveloping()
 		{
-			return (envelopeProcessor.GetState() != AHDSREnvelopeState.Off);
+			return envelopeProcessor != null && envelopeProcessor.GetState() != AHDSREnvelopeState.Off;
 		}
 
 		public override bool DoesNotSustain()
 		{
-			return !(activeEnvelopeData.Sustain() > 0);
+			//Read from the processor: with a shared ranged asset, the data reflects the most recent roll by *any* envelope.
+			if (envelopeProcessor != null) return !(envelopeProcessor.GetSustainAmount() > 0);
+			return activeEnvelopeData == null || !(activeEnvelopeData.Sustain() > 0);
 		}
 
 		/// <summary>
@@ -328,7 +480,8 @@ namespace CLATR
 		/// </summary>
 		public override float AttackHoldDecayTime()
 		{
-			return activeEnvelopeData.Attack() + activeEnvelopeData.Hold() + activeEnvelopeData.Decay();
+			if (envelopeProcessor != null) return envelopeProcessor.GetAttackHoldDecayTime();
+			return activeEnvelopeData == null ? 0f : activeEnvelopeData.Attack() + activeEnvelopeData.Hold() + activeEnvelopeData.Decay();
 		}
 
 		public override float ReleaseTime()
@@ -340,7 +493,7 @@ namespace CLATR
         
 		public override float RemainingSegmentTime()
         {
-			return envelopeProcessor.RemainingSegmentTime();
+			return envelopeProcessor != null ? envelopeProcessor.RemainingSegmentTime() : 0f;
         }
 
 		/// <summary>
@@ -348,69 +501,55 @@ namespace CLATR
 		/// </summary>
         public override void SetReleaseTimeOverride(float releaseTimeOverride)
         {
+	        if (envelopeProcessor == null) return;
             envelopeProcessor.SetReleaseTimeOverride(releaseTimeOverride);
+            //If the release is already under way, the processor restarted it; restart the state timer to match.
+            RestartReleaseTimerIfReleasing();
         }
 
 		public override void SetAttack(float attackTime)
 		{
-            if (envelopeDataSource == EnvelopeDataSource.Asset)
-            {
-				envelopeDataAsset.envelopeData.Attack = attackTime;
-            }
-            else
-            {
-				envelopeDataComponent.envelopeData.Attack = attackTime;
-            }
+			AHDSREnvelopeData data = GetEditableEnvelopeData();
+			if (data != null) data.Attack = attackTime;
 		}
 
 		public override void SetHold(float holdTime)
 		{
-			if (envelopeDataSource == EnvelopeDataSource.Asset)
-			{
-				envelopeDataAsset.envelopeData.Hold = holdTime;
-			}
-			else
-			{
-				envelopeDataComponent.envelopeData.Hold = holdTime;
-			}
+			AHDSREnvelopeData data = GetEditableEnvelopeData();
+			if (data != null) data.Hold = holdTime;
 		}
 
 		public override void SetDecay(float decayTime)
 		{
-			if (envelopeDataSource == EnvelopeDataSource.Asset)
-			{
-				envelopeDataAsset.envelopeData.Decay = decayTime;
-			}
-			else
-			{
-				envelopeDataComponent.envelopeData.Decay = decayTime;
-			}
+			AHDSREnvelopeData data = GetEditableEnvelopeData();
+			if (data != null) data.Decay = decayTime;
 		}
 
 		public override void SetSustain(float sustainAmount)
 		{
-			if (envelopeDataSource == EnvelopeDataSource.Asset)
-			{
-				envelopeDataAsset.envelopeData.Sustain = sustainAmount;
-			}
-			else
-			{
-				envelopeDataComponent.envelopeData.Sustain = sustainAmount;
-			}
+			AHDSREnvelopeData data = GetEditableEnvelopeData();
+			if (data != null) data.Sustain = sustainAmount;
 		}
 
 		public override void SetRelease(float releaseTime)
 		{
-			if (envelopeDataSource == EnvelopeDataSource.Asset)
-			{
-				envelopeDataAsset.envelopeData.Release = releaseTime;
-			}
-			else
-			{
-				envelopeDataComponent.envelopeData.Release = releaseTime;
-			}
+			AHDSREnvelopeData data = GetEditableEnvelopeData();
+			if (data != null) data.Release = releaseTime;
 		}
 
 		#endregion
+
+		/// <summary>
+		/// The AHDSREnvelopeData behind the selected source, or null if none is assigned.
+		/// Note: when an asset is the source, changes apply to every envelope that shares that asset.
+		/// </summary>
+		private AHDSREnvelopeData GetEditableEnvelopeData()
+		{
+			if (envelopeDataSource == EnvelopeDataSource.Asset)
+			{
+				return envelopeDataAsset != null ? envelopeDataAsset.envelopeData : null;
+			}
+			return envelopeDataComponent != null ? envelopeDataComponent.envelopeData : null;
+		}
 	}
 }

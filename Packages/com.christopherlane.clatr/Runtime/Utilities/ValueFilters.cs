@@ -74,6 +74,8 @@ namespace CLATR
 		#pragma warning restore 0414
 
         float lastValue;
+        bool hasLastValue;
+        
         
         /// <summary>
 		/// Filter/modify the value by reference, and return a bool of whether the value passes the filter.
@@ -107,7 +109,8 @@ namespace CLATR
                 default:
                     break;
             }
-            if (filterRepeatedValues && Mathf.Approximately(lastValue, value))
+            //Only compare once a value has actually been seen; otherwise a first value of 0 would be treated as a repeat.
+            if (filterRepeatedValues && hasLastValue && Mathf.Approximately(lastValue, value))
             {
                 valuePassed = false;
             }
@@ -115,6 +118,7 @@ namespace CLATR
             if (valuePassed)
             {
                 lastValue = value;
+                hasLastValue = true;
             }
 
             switch (curve)
@@ -233,6 +237,7 @@ namespace CLATR
               
         float lastInputValue;
 		float lastOutputValue;
+        bool hasLastInputValue;
 
        	/// <summary>
         /// Filter/modify the value by reference, scale it by the current scaling factors, and return a bool of whether the value passes the filter.
@@ -267,7 +272,8 @@ namespace CLATR
                 default:
                     break;
             }
-            if (filterRepeatedValues && Mathf.Approximately(lastInputValue, value))
+            //Only compare once a value has actually been seen; otherwise a first value of 0 would be treated as a repeat.
+            if (filterRepeatedValues && hasLastInputValue && Mathf.Approximately(lastInputValue, value))
             {
                 valuePassed = false;
             }
@@ -275,6 +281,7 @@ namespace CLATR
             if (valuePassed)
             {
                 lastInputValue = value;
+                hasLastInputValue = true;
                 float scaledValue = 1.0f;
                 switch (curve)
                 {

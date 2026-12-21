@@ -176,7 +176,8 @@ namespace CLATR
 		{
 			if (IsPlaying())
 			{
-				TurnOffEmitter();
+				//If a delayed stop is pending, its DidRequestStop was already sent.
+				TurnOffEmitter(sendStopEvent: emitterStopTimer == null);
 			}
 		}
 		
@@ -188,6 +189,12 @@ namespace CLATR
 
 		void SetupZoneForPlayback()
 		{
+			//Without a zone (or samples), only override clips can play.
+			if (samplerZone == null || samplerZone.samples == null || samplerZone.samples.Count == 0)
+			{
+				sampleCycler = null;
+				return;
+			}
 			sampleCycler = CycleModeFactory.CreateIntCycle(samplerZone.sampleSelectMode);
 			sampleCycler.Init(samplerZone.samples.Count);         
 		}
@@ -205,7 +212,7 @@ namespace CLATR
 			}
             
             // Otherwise, get the net sample from the SampleZone cycler.
-			if (sampleCycler != null)
+			if (sampleCycler != null && samplerZone != null && samplerZone.samples != null && samplerZone.samples.Count > 0)
 			{
 				sampleToPlay = samplerZone.samples[sampleCycler.GetNext()];
 			}
@@ -284,15 +291,13 @@ namespace CLATR
 				PushSettingsToParticleSampler(nextVoice.Sampler());
 			}
 
-			if (samplerZone == null) 
-			{
-				Debug.LogError("No samplerZone available from PooledEmitter: " + gameObject.name);
-				return;
-			}
-			
 			// Calculate the volume for this emitted sound
-            float eventVolume = currentEmitterVolume * samplerZone.zoneVolume * volumeModulators.GetModulation();         
-            float eventPitch = currentEmitterPitch * samplerZone.zonePitch * eventPitchModulators.GetModulation();
+            //An override clip can be played without a sampler zone, so the zone settings are optional.
+            float zoneVolume = samplerZone != null ? samplerZone.zoneVolume : 1.0f;
+            float zonePitch = samplerZone != null ? samplerZone.zonePitch : 1.0f;
+            bool zoneLooping = samplerZone != null && samplerZone.IsLooping();
+            float eventVolume = currentEmitterVolume * zoneVolume * volumeModulators.GetModulation();         
+            float eventPitch = currentEmitterPitch * zonePitch * eventPitchModulators.GetModulation();
 
 			currentScheduledStart = AudioSettings.dspTime + externalEventStartDelay;
             if (panOverride)
@@ -307,25 +312,26 @@ namespace CLATR
 	            case PlayLocation.WorldPosition:
 		            if (unparentedCollectionObject != null)
 		            {
-			            emitterPool.PlayOnObject(unparentedCollectionObject, eventVolume, eventPitch, currentScheduledStart, worldPositionStays: true, looping: samplerZone.IsLooping(), randomClipPosition: randomClipPositions);
+			            emitterPool.PlayOnObject(unparentedCollectionObject, eventVolume, eventPitch, currentScheduledStart, worldPositionStays: true, looping: zoneLooping, randomClipPosition: randomClipPositions);
 		            }
 		            else
 		            {
-			            emitterPool.Play(eventVolume, eventPitch, currentScheduledStart, looping: samplerZone.IsLooping(), randomClipPosition: randomClipPositions);
+			            emitterPool.Play(eventVolume, eventPitch, currentScheduledStart, looping: zoneLooping, randomClipPosition: randomClipPositions);
 		            }
 		            break;
 	            case PlayLocation.ParentToEmitter:
-		            emitterPool.PlayOnObject(gameObject, eventVolume, eventPitch, currentScheduledStart, worldPositionStays: true, looping: samplerZone.IsLooping(), randomClipPosition: randomClipPositions);
+		            emitterPool.PlayOnObject(gameObject, eventVolume, eventPitch, currentScheduledStart, worldPositionStays: true, looping: zoneLooping, randomClipPosition: randomClipPositions);
 		            break;
 	            case PlayLocation.ParentToOther:
-		            emitterPool.PlayOnObject(otherTransformPlayLocation.gameObject, eventVolume, eventPitch, currentScheduledStart, worldPositionStays: true, looping: samplerZone.IsLooping(), randomClipPosition: randomClipPositions);
+		            emitterPool.PlayOnObject(otherTransformPlayLocation.gameObject, eventVolume, eventPitch, currentScheduledStart, worldPositionStays: true, looping: zoneLooping, randomClipPosition: randomClipPositions);
 					break;
             }
             
 			switch (stopBehavior)
 			{
 				case StopBehavior.PlayTimeInSeconds:
-					nextVoice.Sampler().Stop(currentScheduledStart + externalEventStartDelay + lifespan);
+					//currentScheduledStart already includes externalEventStartDelay.
+					nextVoice.Sampler().Stop(currentScheduledStart + lifespan + externalEventStopDelay);
 					break;
 				case StopBehavior.SoundDonePlaying:
 					//Don't do anything extra, just let the sound play until its programmed end.
@@ -335,6 +341,8 @@ namespace CLATR
 			if (playBehavior == PlayBehavior.Continuous)
 			{
 				float nextParticleDelay = Random.Range(minEmitterRate, maxEmitterRate);
+				//Only one emission chain may run: a Play on an already-running continuous emitter would otherwise start a second one.
+				if (nextParticleTimer != null) StopCoroutine(nextParticleTimer);
 				nextParticleTimer = StartCoroutine(StartNextParticleTimer(nextParticleDelay));
 			}
             
@@ -386,6 +394,13 @@ namespace CLATR
 				emitterStartTimer = null;
 			}
 			
+			//A newer stop replaces an older pending one.
+			if (emitterStopTimer != null)
+			{
+				StopCoroutine(emitterStopTimer);
+				emitterStopTimer = null;
+			}
+
 			if (scheduledTime > AudioSettings.dspTime)
             {
 				float stopDelay = (float)(scheduledTime - AudioSettings.dspTime);
@@ -393,8 +408,12 @@ namespace CLATR
             }
             else
             {
-                TurnOffEmitter();
-            }         
+                TurnOffEmitter(sendStopEvent: false);
+            }
+
+			//Sent when the stop is requested (not when it takes effect): listeners such as EnvelopeToSamplerMods schedule
+			//their release from GetScheduledStop() at this moment.
+			samplerEventDispatcher.SendOnSamplerDidRequestStop();         
 		}
 
         public override void SetPanPosition(float panPosition)
@@ -493,21 +512,24 @@ namespace CLATR
 
         IEnumerator DelayStartingEmitter(float startDelay)
         {
-            yield return new WaitForSeconds(startDelay);
+            yield return new WaitForSecondsRealtime(startDelay);
             emitterStartTimer = null;
             TurnOnEmitter();
         }
 
 		IEnumerator DelayStoppingEmitter(float stopDelay)
         {
-            yield return new WaitForSeconds(stopDelay);
+            yield return new WaitForSecondsRealtime(stopDelay);
 			emitterStopTimer = null;
-            TurnOffEmitter();
+            //Stop() already sent DidRequestStop when this stop was requested.
+            TurnOffEmitter(sendStopEvent: false);
         }
 
 		IEnumerator StartNextParticleTimer(float delay)
 		{
+			//Emission rate is gameplay-paced, so it intentionally follows Time.timeScale (start/stop delays above follow the DSP clock).
 			yield return new WaitForSeconds(delay);
+			nextParticleTimer = null;
 			if (emitterActive)
 			{
 				CreateAudioParticle();
@@ -525,15 +547,19 @@ namespace CLATR
 			}
         }
 
-        void TurnOffEmitter()
+        void TurnOffEmitter(bool sendStopEvent = true)
         {
             emitterActive = false;
             isPlaying = false;
 			if (nextParticleTimer != null)
 			{
 				StopCoroutine(nextParticleTimer);
+				nextParticleTimer = null;
 			}
-			samplerEventDispatcher.SendOnSamplerDidRequestStop();
+			if (sendStopEvent)
+			{
+				samplerEventDispatcher.SendOnSamplerDidRequestStop();
+			}
         }
 
 		void SetParticlePlayLocation(Transform particle)

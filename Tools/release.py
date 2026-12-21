@@ -14,7 +14,7 @@ touches is a mirror of it. Run from anywhere in the repository:
 
 Pushing is always left to you:
 
-    git push origin master --follow-tags
+    git push origin main --follow-tags
 """
 
 import argparse
@@ -165,9 +165,12 @@ def main():
 
     os.chdir(repo_root())
 
-    release_date = (
-        dt.date.fromisoformat(args.date) if args.date else dt.date.today()
-    )
+    try:
+        release_date = (
+            dt.date.fromisoformat(args.date) if args.date else dt.date.today()
+        )
+    except ValueError:
+        raise ReleaseError(f"'{args.date}' is not a valid date. Use YYYY-MM-DD.")
     iso_date = release_date.isoformat()
     display_date = f"{release_date:%b} {release_date.day}, {release_date.year}"
 
@@ -250,7 +253,7 @@ def main():
             "\nNext:\n"
             f"    git add -A && git commit -s -m 'Release {args.version}'\n"
             f"    git tag -a v{args.version} -m 'CLATR {args.version}'\n"
-            "    git push origin master --follow-tags"
+            "    git push origin main --follow-tags"
         )
         return
 
@@ -262,7 +265,7 @@ def main():
         check=True,
     )
     print(f"\nCommitted and tagged v{args.version}. Push with:")
-    print("    git push origin master --follow-tags")
+    print("    git push origin main --follow-tags")
 
 
 def unified(before, after):

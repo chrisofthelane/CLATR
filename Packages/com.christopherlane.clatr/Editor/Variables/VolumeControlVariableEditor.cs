@@ -33,7 +33,7 @@ public class VolumeControlVariableEditor : Editor
 
 		if (EditorGUI.EndChangeCheck())
 		{
-			myFloat.Value = decibelVolumeProp.floatValue;
+			myFloat.Decibels = decibelVolumeProp.floatValue;
 		}
 
 		EditorGUILayout.PropertyField(notesProp);

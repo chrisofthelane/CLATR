@@ -48,9 +48,12 @@ namespace CLATR
                 sampler.OnSamplerInitialized -= Init;
             }
 
-            foreach (VolumeControlVariable source in volumeSources)
+            if (volumeSources != null)
             {
-                source.OnValueChanged += UpdateVolumeScale;
+                foreach (VolumeControlVariable source in volumeSources)
+                {
+                    if (source != null) source.OnValueChanged += UpdateVolumeScale;
+                }
             }
             UpdateVolumeScale();
         }
@@ -80,13 +83,17 @@ namespace CLATR
             {
                 if (sampler != null)
                 {
-                    sampler.UnregisterVolumeModulator(samplerVolumeModulator);
+                    sampler.OnSamplerInitialized -= Init;
+                    if (samplerVolumeModulator != null) sampler.UnregisterVolumeModulator(samplerVolumeModulator);
                 }
             }
 
-            foreach (VolumeControlVariable source in volumeSources)
+            if (volumeSources != null)
             {
-                source.OnValueChanged -= UpdateVolumeScale;
+                foreach (VolumeControlVariable source in volumeSources)
+                {
+                    if (source != null) source.OnValueChanged -= UpdateVolumeScale;
+                }
             }         
 		}
 

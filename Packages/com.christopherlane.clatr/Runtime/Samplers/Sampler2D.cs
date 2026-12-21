@@ -64,12 +64,12 @@ namespace CLATR
         public float manualPitch = 1.0f;
 
         /// <summary>
-		/// If overriding SoundBank settings: Set the minimum file start position (in %) of all SoundBanks.
+		/// If overriding prefab settings: Set the minimum file start position (in %) of all voices.
         /// </summary>
 		[Range(0.0f, 1.0f)]
 		public float minStartPosition;
         /// <summary>
-		/// If overriding SoundBank settings: Set the maximum file start position (in %) of all SoundBanks.
+		/// If overriding prefab settings: Set the maximum file start position (in %) of all voices.
         /// </summary>
 		[Range(0.0f, 1.0f)]
 		public float maxStartPosition;
@@ -121,14 +121,22 @@ namespace CLATR
 			{
 				PushSettingsToSubSamplers();
 			}
+			SubscribeToVoicePool();
         }
+
+		void OnDestroy()
+		{
+			UnsubscribeFromVoicePool();
+		}
 
         void SetupZoneLoaders()
 		{         
 			zoneLoaders = new List<ZoneSampleLoader>();
+			if (zoneMaps == null) return;
 
 			foreach (Sampler2DZoneMap map in zoneMaps)
             {
+                if (map == null || map.zoneAssignments == null) continue;
                 foreach (Sampler2DZoneAssignment assignment in map.zoneAssignments)
                 {
 					ZoneSampleLoader zoneLoader = new ZoneSampleLoader(assignment);
@@ -158,15 +166,43 @@ namespace CLATR
                
 				foreach (var voice in voices)
                 {
-                    voice.Sampler().SetMasterPitch(masterPitch);
-                    voice.Sampler().SetMasterVolume(masterVolume);
-                    voice.Sampler().SetReverseChance(reverseChance);
-                    voice.Sampler().SetPitchVariation(randomPitch);
-                    voice.Sampler().SetVolumeVariation(randomVolume);
-                    voice.Sampler().SetStartPositionRange(minStartPosition, maxStartPosition);
+					PushSettingsToVoice(voice);
                 }
             }
         }
+
+		void PushSettingsToVoice(VoicePoolVoice voice)
+		{
+			voice.Sampler().SetMasterPitch(masterPitch);
+			voice.Sampler().SetMasterVolume(masterVolume);
+			voice.Sampler().SetReverseChance(reverseChance);
+			voice.Sampler().SetPitchVariation(randomPitch);
+			voice.Sampler().SetVolumeVariation(randomVolume);
+			voice.Sampler().SetStartPositionRange(minStartPosition, maxStartPosition);
+		}
+
+		//The pool creates voices after setup too (replacing voices destroyed along with an object they were attached
+		//to). Those must get the overridden settings as well, not the prefab's.
+		VoicePool subscribedVoicePool;
+
+		void SubscribeToVoicePool()
+		{
+			if (subscribedVoicePool == voicePool) return;
+			UnsubscribeFromVoicePool();
+			subscribedVoicePool = voicePool;
+			if (subscribedVoicePool != null) subscribedVoicePool.OnVoiceCreated += HandleVoiceCreated;
+		}
+
+		void UnsubscribeFromVoicePool()
+		{
+			if (subscribedVoicePool != null) subscribedVoicePool.OnVoiceCreated -= HandleVoiceCreated;
+			subscribedVoicePool = null;
+		}
+
+		void HandleVoiceCreated(VoicePoolVoice voice)
+		{
+			if (overridePrefabSettings) PushSettingsToVoice(voice);
+		}
     
 		#region Implementing ISampler      
 		public override bool IsPlaying()
@@ -221,7 +257,7 @@ namespace CLATR
 
 			if (clipOverride != null)
 			{
-				PlayOverrideClip(currentScheduledStart);
+				PlayOverrideClip(currentScheduledStart, randomClipPosition);
 			}
 			else
 			{
@@ -229,7 +265,7 @@ namespace CLATR
 				{
 					if (zoneLoader.ZonePlaysOnPlay() && ZoneInRange(zoneLoader, currentXValue, currentYValue))
 					{
-						PlayZone(currentScheduledStart, zoneLoader);
+						PlayZone(currentScheduledStart, zoneLoader, randomClipPosition);
 					}
 				}
 			}
@@ -240,58 +276,49 @@ namespace CLATR
 		private void PlayZone(double scheduledTime, ZoneSampleLoader zoneLoader, bool randomClipPosition = false)
 		{
 			voicePool.SetNextClip(zoneLoader.GetNextSample());
-
-            if (panOverride)
-            {
-				voicePool.GetNextVoice().Sampler().SetPanPosition(pan);
-            }
-
-            switch (playLocation)
-			{
-				case PlayLocation.Pool:
-					voicePool.Play(currentPlayVolume * zoneLoader.GetZoneVolume(), currentPlayPitch * zoneLoader.GetZonePitch(), scheduledTime, zoneLoader.GetZoneLooping(), randomClipPosition);
-					break;
-				case PlayLocation.EmittingObject:
-					voicePool.PlayOnObject(emitterObject, currentPlayVolume * zoneLoader.GetZoneVolume(), currentPlayPitch * zoneLoader.GetZonePitch(), scheduledTime, zoneLoader.GetZoneLooping(), randomClipPosition);
-					break;
-				case PlayLocation.WorldPosition:
-					voicePool.PlayAtWorldPosition(worldPositionEmitter, currentPlayVolume * zoneLoader.GetZoneVolume(), currentPlayPitch * zoneLoader.GetZonePitch(), scheduledTime, zoneLoader.GetZoneLooping(), randomClipPosition);
-					break;
-				case PlayLocation.SamplerPosition:
-					voicePool.PlayAtWorldPosition(this.transform.position, currentPlayVolume * zoneLoader.GetZoneVolume(), currentPlayPitch * zoneLoader.GetZonePitch(), scheduledTime, zoneLoader.GetZoneLooping(), randomClipPosition);
-					break;
-				case PlayLocation.SamplerObject:
-					voicePool.PlayOnObject(this.gameObject, currentPlayVolume * zoneLoader.GetZoneVolume(), currentPlayPitch * zoneLoader.GetZonePitch(), scheduledTime, zoneLoader.GetZoneLooping(), randomClipPosition);
-					break;
-			}
+			ApplyPanToNextVoice();
+			PlayNextVoice(currentPlayVolume * zoneLoader.GetZoneVolume(), currentPlayPitch * zoneLoader.GetZonePitch(), scheduledTime, zoneLoader.GetZoneLooping(), randomClipPosition);
 		}
 
 		private void PlayOverrideClip(double scheduledTime, bool randomClipPosition = false)
 		{
 			voicePool.SetNextClip(clipOverride);
 			clipOverride = null;
+			ApplyPanToNextVoice();
+			//Override clips loop according to this sampler's own loop mode.
+			PlayNextVoice(currentPlayVolume, currentPlayPitch, scheduledTime, GetLoopMode(), randomClipPosition);
+		}
 
-            if (panOverride)
-			{
-				voicePool.GetNextVoice().Sampler().SetPanPosition(pan);
-			}
+		private void ApplyPanToNextVoice()
+		{
+			if (!panOverride) return;
+			VoicePoolVoice nextVoice = voicePool.GetNextVoice();
+			if (nextVoice != null) nextVoice.Sampler().SetPanPosition(pan);
+		}
 
+		/// <summary>
+		/// Plays the pool's next voice at the configured play location.
+		/// Arguments are passed by name: the VoicePool overloads have several adjacent bool parameters
+		/// (looping, worldPositionStays, randomClipPosition) that are easy to mix up positionally.
+		/// </summary>
+		private void PlayNextVoice(float volume, float pitch, double scheduledTime, bool loop, bool randomClipPosition)
+		{
 			switch (playLocation)
 			{
 				case PlayLocation.Pool:
-					voicePool.Play(currentPlayVolume, currentPlayPitch, scheduledTime, randomClipPosition);
+					voicePool.Play(volume: volume, pitch: pitch, scheduledTime: scheduledTime, looping: loop, randomClipPosition: randomClipPosition);
 					break;
 				case PlayLocation.EmittingObject:
-					voicePool.PlayOnObject(emitterObject, currentPlayVolume, currentPlayPitch, scheduledTime, randomClipPosition);
+					voicePool.PlayOnObject(emitterObject, volume: volume, pitch: pitch, scheduledTime: scheduledTime, looping: loop, worldPositionStays: false, randomClipPosition: randomClipPosition);
 					break;
 				case PlayLocation.WorldPosition:
-					voicePool.PlayAtWorldPosition(worldPositionEmitter, currentPlayVolume, currentPlayPitch, scheduledTime, randomClipPosition);
+					voicePool.PlayAtWorldPosition(worldPositionEmitter, volume: volume, pitch: pitch, scheduledTime: scheduledTime, looping: loop, randomClipPosition: randomClipPosition);
 					break;
 				case PlayLocation.SamplerPosition:
-					voicePool.PlayAtWorldPosition(this.transform.position, currentPlayVolume, currentPlayPitch, scheduledTime, randomClipPosition);
+					voicePool.PlayAtWorldPosition(this.transform.position, volume: volume, pitch: pitch, scheduledTime: scheduledTime, looping: loop, randomClipPosition: randomClipPosition);
 					break;
 				case PlayLocation.SamplerObject:
-					voicePool.PlayOnObject(this.gameObject, currentPlayVolume, currentPlayPitch, scheduledTime, randomClipPosition);
+					voicePool.PlayOnObject(this.gameObject, volume: volume, pitch: pitch, scheduledTime: scheduledTime, looping: loop, worldPositionStays: false, randomClipPosition: randomClipPosition);
 					break;
 			}
 		}
@@ -401,6 +428,7 @@ namespace CLATR
             }
    
          
+			RecordPlayingVoicesBeingStopped();
 			voicePool.StopAllVoices(currentScheduledStop, releaseTimeOverride);
             
             foreach (ZoneSampleLoader zoneLoader in zoneLoaders)
@@ -412,6 +440,19 @@ namespace CLATR
             }
 
 			samplerEventDispatcher.SendOnSamplerDidRequestStop();
+		}
+
+		//Voices stopped by the most recent Stop. CancelPendingStopRequests only revives these, not voices whose notes
+		//were released earlier on purpose.
+		readonly List<VoicePoolVoice> voicesStoppedByLastStop = new List<VoicePoolVoice>();
+
+		void RecordPlayingVoicesBeingStopped(VoicePoolVoice except = null)
+		{
+			voicesStoppedByLastStop.Clear();
+			foreach (var voice in voicePool.Voices())
+			{
+				if (voice != except && voice.IsPlaying()) voicesStoppedByLastStop.Add(voice);
+			}
 		}
 
         public override void SetPanPosition(float panning)
@@ -590,11 +631,11 @@ namespace CLATR
 		}
 
 		public override void CancelPendingStopRequests(){
-			if (voicePool != null) {
-				foreach (var voice in voicePool.Voices()) {
-					voice.Sampler().CancelPendingStopRequests();				
-				}	
+			//Only the voices the last Stop stopped: reviving every voice would bring back notes released earlier.
+			foreach (var voice in voicesStoppedByLastStop) {
+				if (!voice.IsDestroyed()) voice.Sampler().CancelPendingStopRequests();
 			}
+			voicesStoppedByLastStop.Clear();
 		}
 
 		public override GameObject GetGameObject()
@@ -611,6 +652,8 @@ namespace CLATR
 			}
 
 			voicePool = pool;
+			SubscribeToVoicePool();
+			if (overridePrefabSettings) PushSettingsToSubSamplers();
 		}
 
         public bool VoicePoolExists()

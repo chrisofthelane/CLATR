@@ -45,8 +45,8 @@ namespace CLATR
 		public static float ScaleValue(float inValue, float inMin, float inMax, float outMin, float outMax, float power)
 		{
 			float linearValue = ScaleValue(inValue, inMin, inMax, outMin, outMax);
-			float curvedValue = Mathf.Pow(linearValue, power);
-			return ScaleValue(curvedValue, Mathf.Pow(outMin, power), Mathf.Pow(outMax, power), outMin, outMax);
+			float curvedValue = SignedPow(linearValue, power);
+			return ScaleValue(curvedValue, SignedPow(outMin, power), SignedPow(outMax, power), outMin, outMax);
 		}
 
         /// <summary>
@@ -59,8 +59,18 @@ namespace CLATR
 		/// <param name="power">The power of an exponential curve to apply.</param>
 		public static float ApplyPowerCurveToRange(float inValue, float inMin, float inMax, float power)
 		{
-			float curvedValue = Mathf.Pow(inValue, power);
-			return ScaleValue(curvedValue, Mathf.Pow(inMin, power), Mathf.Pow(inMax, power), inMin, inMax);
+			float curvedValue = SignedPow(inValue, power);
+			return ScaleValue(curvedValue, SignedPow(inMin, power), SignedPow(inMax, power), inMin, inMax);
+		}
+
+		/// <summary>
+		/// Mathf.Pow with the sign of the base kept: sign(x) * |x|^power. Identical to Mathf.Pow for x >= 0.
+		/// Mathf.Pow returns NaN for negative bases with fractional powers; this stays defined. For ranges that are
+		/// entirely negative it gives the same curves Mathf.Pow gave with whole-number powers.
+		/// </summary>
+		static float SignedPow(float x, float power)
+		{
+			return x < 0f ? -Mathf.Pow(-x, power) : Mathf.Pow(x, power);
 		}
 
         public static float NormalizedFloatToVolumeCurve(float inValue)
@@ -149,8 +159,9 @@ namespace CLATR
 		/// <param name="requestedMaxWindowSize">Requested max window size: for performance optimization, optionally set the max window size, if known.</param>
 		public CLMathWindowedAverage(int requestedWindowSize, int requestedMaxWindowSize = 100)
 		{
-			windowSize = requestedWindowSize;
-			maxWindowSize = requestedMaxWindowSize;
+			//The buffer must be able to hold the requested window.
+			maxWindowSize = Mathf.Max(1, requestedMaxWindowSize, requestedWindowSize);
+			windowSize = Mathf.Clamp(requestedWindowSize, 1, maxWindowSize);
 			Init();
 		}
 
@@ -167,6 +178,7 @@ namespace CLATR
 		{
 			currentSum = 0.0f;
 			currentAverage = 0.0f;
+			frameCursor = 0;
 			for (int i = 0; i < frames.Length; ++i)
 			{
 				frames[i] = 0;
@@ -176,10 +188,20 @@ namespace CLATR
         /// <summary>
         /// Sets the size of the window. This is how many values will be averaged.
         /// </summary>
-        /// <param name="newWindowSize">New window size.</param>
+        /// <param name="newWindowSize">New window size. Clamped to 1..the max window size given to the constructor.</param>
+		/// <remarks>Changing the size clears the stored values, so the running sum always matches the window.</remarks>
 		public void SetWindowSize(int newWindowSize)
 		{
-			windowSize = newWindowSize;
+			int clampedSize = Mathf.Clamp(newWindowSize, 1, maxWindowSize);
+			if (clampedSize != newWindowSize)
+			{
+				Debug.LogWarning("CLMathWindowedAverage: window size " + newWindowSize + " is outside 1-" + maxWindowSize + "; using " + clampedSize + ".");
+			}
+			if (clampedSize == windowSize) return;
+
+			//Values left outside a shrunken window would otherwise stay in the running sum forever.
+			windowSize = clampedSize;
+			Reset();
 		}
 
         /// <summary>

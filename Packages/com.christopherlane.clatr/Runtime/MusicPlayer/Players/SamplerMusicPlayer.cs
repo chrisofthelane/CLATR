@@ -48,15 +48,11 @@ namespace CLATR
 		private IntVariable intensityOutIntVariable;
 
 		private float currentVolume;
-		private bool clipChanged;
 
 		private void Start()
 		{
-			currentVolume = masterVolume;
-			if (intensityDestination == IntensityDestination.Volume)
-			{
-				ScaleVolumeByIntensity();
-			}
+			UpdateCurrentVolume();
+
 
 			if (sampler != null)
 			{
@@ -67,7 +63,7 @@ namespace CLATR
 
 				if (playOnAwake)
 				{
-					sampler.Play(currentVolume);
+					sampler.Play(currentVolume, pitch);
 				}
 			}
 		}
@@ -75,28 +71,30 @@ namespace CLATR
 		public void SetClip(AudioClip newClip)
 		{
 			audioClip = newClip;
-			clipChanged = true;
 		}
 
 		public override void Play(double scheduledTime = 0)
 		{
-			if (clipChanged)
+			if (sampler == null)
 			{
-				clipChanged = false;
+				Debug.LogWarning("Sampler Music Player has no sampler assigned.", this);
+				return;
+			}
+
+			//Load the clip before every play: some samplers treat LoadClip as a one-play override,
+			//so loading only when the clip changed would let later plays fall back to the sampler's own clips.
+			if (audioClip != null)
+			{
 				sampler.LoadClip(audioClip);
 			}
 
-			if (intensityDestination == IntensityDestination.Volume)
-			{
-				ScaleVolumeByIntensity();
-			}
-
+			UpdateCurrentVolume();
 			sampler.Play(currentVolume, pitch, scheduledTime);
 		}
 
 		public override void ResetPlayer()
 		{
-			sampler.Stop();
+			if (sampler != null) sampler.Stop();
 		}
 
 		public override float GetVolume(){
@@ -110,7 +108,7 @@ namespace CLATR
 			switch (intensityDestination)
 			{
 				case IntensityDestination.Volume:
-					ScaleVolumeByIntensity();
+					UpdateCurrentVolume();
 					break;
 				case IntensityDestination.FloatVariable:
 					if (intensityOutFloatVariable) intensityOutFloatVariable.Value = intensity.Value;
@@ -123,19 +121,28 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>
+		/// Sets the master volume. Applies to the next Play() call; a sound that is already playing keeps its volume.
+		/// </summary>
 		public override void SetVolume(float newVolume)
 		{
 			masterVolume = newVolume;
+			UpdateCurrentVolume();
 		}
 
 		public override void Stop(double scheduledTime = 0, float releaseTimeOverride = 0f)
 		{
-			sampler.Stop(scheduledTime, releaseTimeOverride);
+			if (sampler != null) sampler.Stop(scheduledTime, releaseTimeOverride);
 		}
 
-		private void ScaleVolumeByIntensity()
+		/// <summary>
+		/// Recomputes the play volume from the master volume, scaled by intensity when intensity drives volume.
+		/// </summary>
+		private void UpdateCurrentVolume()
 		{
-			currentVolume = masterVolume * (intensity.Value * 0.01f);
+			currentVolume = intensityDestination == IntensityDestination.Volume
+				? masterVolume * (intensity.Value * 0.01f)
+				: masterVolume;
 		}
 	}
 }

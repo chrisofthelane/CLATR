@@ -111,9 +111,31 @@ namespace CLATR
 	        audioSource.loop = false;
         }
 
+        //Incremented on every stop. Delayed layer plays remember the value they were scheduled with, and skip
+        //playing if a stop has happened since.
+        private int stopGeneration;
+
+        //Set by Play(int intensity, ...) so that intensity is not replaced by the volume-derived one.
+        private bool useExplicitIntensity;
+
+        private bool hasStarted;
+        //Set if Play is called before Start (typically by whoever just instantiated this object). That request wins:
+        //play-on-awake must not add a second, default play a frame later.
+        private bool playRequestedBeforeStart;
+
         private void OnEnable()
         {
-	        if (playOnAwake)
+	        //Play-on-awake waits for Start (so other components can connect in Awake), then replays on re-enable.
+	        if (playOnAwake && hasStarted)
+	        {
+		        Play();
+	        }
+        }
+
+        private void Start()
+        {
+	        hasStarted = true;
+	        if (playOnAwake && !playRequestedBeforeStart)
 	        {
 		        Play();
 	        }
@@ -132,15 +154,30 @@ namespace CLATR
 	        SetupLayers();
         }
         
+        /// <summary>
+        /// Plays at an explicit intensity (0-100). This intensity is used even when "set intensity from volume" is enabled.
+        /// </summary>
         public void Play(int intensity, float volumeScale = 1.0f, float pitchScale = 1.0f,
 	        double scheduledTime = 0){
 	        SetIntensity(intensity);
+	        useExplicitIntensity = true;
 	        Play(volumeScale, pitchScale, scheduledTime);
         }
         
         #region Implementing CLATRSampler
+        /// <remarks>All layers play as one-shots on a single AudioSource, so they share its pitch: a later play
+        /// (or a delayed layer starting) changes the pitch of one-shots that are still sounding.</remarks>
         public override void Play(float volumeScale = 1.0f, float pitchScale = 1.0f, double scheduledTime = 0, bool randomClipPosition = false)
 		{
+			bool explicitIntensity = useExplicitIntensity;
+			useExplicitIntensity = false;
+
+			if (!isInitialized) {
+				Debug.LogWarning("CLATR: Trying to play a sampler that is not yet initialized: " + gameObject.name, this);
+				return;
+			}
+			if (!hasStarted) playRequestedBeforeStart = true;
+
 			//Reset external delay before sending the play request, in case any listeners will add to the start delay.         
 			externalEventStartDelay = 0;
 			samplerEventDispatcher.SendOnSamplerWillRequestPlay();
@@ -173,7 +210,10 @@ namespace CLATR
 
 			if (setIntensityFromVolume)
 			{
-				SetIntensity((int)volumeToIntensityMap.Evaluate(eventVolume));
+				if (!explicitIntensity)
+				{
+					SetIntensity((int)volumeToIntensityMap.Evaluate(eventVolume));
+				}
 				if (remapVolume)
 				{
 					eventVolume = CLMath.ScaleValue(Mathf.Clamp01(eventVolume), 0f, 1f, remapVolumeMin, remapVolumeMax);
@@ -185,8 +225,10 @@ namespace CLATR
 			{
 				clipOverride = false;
 
-				if (playDelay > 0) {
-					StartCoroutine(DelaySamplerPlay(playDelay, clipToPlay, eventVolume));	
+				if (clipToPlay == null) {
+					//Nothing to play.
+				} else if (playDelay > 0) {
+					StartCoroutine(DelaySamplerPlay(playDelay, clipToPlay, eventVolume, eventPitch));	
 				} else {
 					audioSource.PlayOneShot(clipToPlay, eventVolume);
 				}
@@ -201,7 +243,7 @@ namespace CLATR
 					var layerValidItems = layer.GetAllValidClips(intensityRating.Value);
 					foreach (var layerItem in layerValidItems) {
 						if (layerDelay > 0) {
-							StartCoroutine(DelaySamplerPlay(layerDelay, layerItem.clip, layerItem.volume * layerVolume));	
+							StartCoroutine(DelaySamplerPlay(layerDelay, layerItem.clip, layerItem.volume * layerVolume, eventPitch));	
 						} else {
 							audioSource.PlayOneShot(layerItem.clip, layerItem.volume * layerVolume);
 						}
@@ -256,7 +298,7 @@ namespace CLATR
 			}
 			else
 			{
-				audioSource.Stop();
+				StopNow();
 			}
 
 			samplerEventDispatcher.SendOnSamplerDidRequestStop();
@@ -291,22 +333,35 @@ namespace CLATR
 	        eventPitch += pitchVariation;
         }
         
-        IEnumerator DelaySamplerStop(float waitInSeconds = 0)
+        private void StopNow()
         {
-	        yield return new WaitForSeconds(waitInSeconds);
+	        //Layers still waiting on their delay must not start after the stop.
+	        stopGeneration++;
 	        audioSource.Stop();
-	        scheduledStopCoroutine = null;
         }
 
-        IEnumerator DelaySamplerPlay(float waitInSeconds, AudioClip clip, float volume)
+        //Unscaled time: delays and stops are scheduled against the DSP clock, which ignores Time.timeScale.
+        IEnumerator DelaySamplerStop(float waitInSeconds = 0)
         {
-	        yield return new WaitForSeconds(waitInSeconds);
+	        yield return new WaitForSecondsRealtime(waitInSeconds);
+	        scheduledStopCoroutine = null;
+	        StopNow();
+        }
+
+        IEnumerator DelaySamplerPlay(float waitInSeconds, AudioClip clip, float volume, float pitch)
+        {
+	        int generationAtSchedule = stopGeneration;
+	        yield return new WaitForSecondsRealtime(waitInSeconds);
+	        if (generationAtSchedule != stopGeneration || clip == null) yield break;
+	        //Use the pitch of the play request that scheduled this layer (see the note on Play about shared pitch).
+	        audioSource.pitch = pitch;
 	        audioSource.PlayOneShot(clip, volume);
         }
         
         private void SetupLayers()
         {
 	        _layerHandlers.Clear();
+	        if (layersAsset == null || layersAsset.layers == null) return;
 	        foreach (var layer in layersAsset.layers) {
 		        _layerHandlers.Add(new LayerHandler(layer));
 	        }

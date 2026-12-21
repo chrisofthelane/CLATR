@@ -40,11 +40,21 @@ namespace CLATR
 		public void ReInitIntervals()
         {
             intervalCycler = CycleModeFactory.CreateIntCycle(cycleMode);
-            intervalCycler.Init(intervalSet.Intervals.Count);
+            intervalCycler.Init(HasIntervals() ? intervalSet.Intervals.Count : 0);
         }
 
+		private bool HasIntervals()
+		{
+			return intervalSet != null && intervalSet.Intervals != null && intervalSet.Intervals.Count > 0;
+		}
+
+		/// <summary>
+		/// The next interval (in semitones), including the set's transposition. Returns 0 if no interval set is assigned.
+		/// </summary>
 		public int GetNextInterval()
         {
+	        if (!HasIntervals()) return 0;
+	        if (intervalCycler == null) ReInitIntervals();
             return intervalSet.Intervals[intervalCycler.GetNext()] + intervalSet.Transposition;
         }
 	}

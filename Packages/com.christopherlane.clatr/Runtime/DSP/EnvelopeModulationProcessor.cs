@@ -44,7 +44,9 @@ namespace CLATR
         bool envelopeValueWasChanged;
 
         AHDSREnvelopeState state;
-		float timestampOfSegmentStart;
+		//Time spent in the current segment, accumulated from the deltas passed to UpdateValue, so it runs on whatever
+		//clock the caller uses (scaled or unscaled).
+		float elapsedSegmentTime;
 
         public delegate void EnvelopeFinished();
         public event EnvelopeFinished OnEnvelopeFinished;
@@ -84,11 +86,10 @@ namespace CLATR
         {
             envelopeData.UpdateValues();
 
-            if (envelopeData.SettingsDirtied())
-            {
-                UpdateEnvelopeSegments();
-                envelopeData.UndirtySettings();
-            }
+            //Always re-read the settings. The "dirty" flag lives on the (possibly shared) data asset, so when
+            //several envelopes share one asset, only the first to start would see it. Re-reading is cheap,
+            //and it also clears any per-note release override.
+            UpdateEnvelopeSegments();
             
             switch (envelopeData.StartMode())
             {
@@ -140,6 +141,8 @@ namespace CLATR
                     return false;
                 }
             }
+
+            elapsedSegmentTime += timeSinceLastUpdate;
 
             if (EnvelopeStateIsTimed()) 
             {
@@ -264,7 +267,7 @@ namespace CLATR
                 currentSegmentTargetOffset = currentSegmentScaleStart;
                 totalSegmentTime = attackTime;
                 currentSegmentProgress = currentSegmentTime / totalSegmentTime;
-                timestampOfSegmentStart = Time.time;
+                elapsedSegmentTime = 0f;
             }
             else
             {
@@ -291,7 +294,7 @@ namespace CLATR
                 totalSegmentTime = holdTime;
                 currentSegmentProgress = currentSegmentTime / totalSegmentTime;
                 envelopeValueWasChanged = true;
-				timestampOfSegmentStart = Time.time;
+				elapsedSegmentTime = 0f;
 
             } else
             {
@@ -323,7 +326,7 @@ namespace CLATR
                 totalSegmentTime = decayTime;
                 currentSegmentProgress = currentSegmentTime / totalSegmentTime;
                 envelopeValueWasChanged = true;
-				timestampOfSegmentStart = Time.time;
+				elapsedSegmentTime = 0f;
 
             } 
             else
@@ -343,7 +346,7 @@ namespace CLATR
                 currentSegmentTime = -1f;
                 totalSegmentTime = -1f;
                 envelopeValueWasChanged = true;
-				timestampOfSegmentStart = Time.time;
+				elapsedSegmentTime = 0f;
             } else
             {
 				GoToNextState();
@@ -371,7 +374,7 @@ namespace CLATR
                 currentSegmentValueRange = Mathf.Abs(currentSegmentScaleTarget - currentSegmentScaleStart);
                 totalSegmentTime = releaseTime;
                 currentSegmentProgress = currentSegmentTime / totalSegmentTime;
-				timestampOfSegmentStart = Time.time;
+				elapsedSegmentTime = 0f;
             }
             else
             {
@@ -386,7 +389,7 @@ namespace CLATR
             currentScaleAmount = 0f;
             currentSegmentTime = 0f;
             envelopeValueWasChanged = true;
-			timestampOfSegmentStart = Time.time;
+			elapsedSegmentTime = 0f;
             if (OnEnvelopeFinished != null) 
             {
                 OnEnvelopeFinished();
@@ -396,7 +399,6 @@ namespace CLATR
         public void SetReleaseTimeOverride(float overrideReleaseTime)
         {
             releaseTime = overrideReleaseTime;
-            envelopeData.DirtySettings();
 
             //If we're already in a release phase, restart it with the new timing.
             if (state == AHDSREnvelopeState.Release)
@@ -430,7 +432,6 @@ namespace CLATR
 
 		public float RemainingSegmentTime()
         {
-            float elapsedSegmentTime = Time.time - timestampOfSegmentStart;         
 
 			switch (state)
             {

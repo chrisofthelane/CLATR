@@ -7,15 +7,177 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+
+- `VolumeControlVariable.Value` is now linear gain in both directions. Before, the
+  getter returned linear gain but the setter expected decibels, so
+  `v.Value = v.Value` changed the volume. Code that set `Value` in decibels must
+  now use the new `Decibels` property instead. The Inspector minimum of -80 dB now
+  means silence: `Value` reads 0 there, and `Value = 0` stores -80 dB.
+- `LayeredMusicPlayer.Stop(double scheduledTime, float releaseTimeOverride = 0)`
+  now treats a release time of `0` as "use the configured fade" instead of a hard
+  cut, so `Stop()` fades out as the asset specifies. Call `Stop(0f)` (the
+  `float fadeTime` overload) to cut immediately.
+- Play-on-awake on `SimpleSampler` and `LayeredOneShotSampler` now waits for
+  `Start`, so modulators registered in other components' `Awake` apply to the
+  first note. Like `AudioSource.playOnAwake`, it also plays again each time the
+  component is re-enabled. If something calls `Play` before `Start` (for example
+  code that plays a voice right after instantiating it), that play is kept and
+  play-on-awake is skipped.
+- Envelope segment timers, sampler stop, release, and attack delays, and music
+  fades now run on unscaled (real) time, matching the DSP clock they schedule
+  against. Pausing with `Time.timeScale = 0` no longer freezes a note's release
+  while its audio keeps playing.
+
+### Removed
+
+- The deprecated `MultiLevelSampler`, `PolySampler`, and `SimpleZoneSampler`
+  components and their inspectors. Use `SimplePoolSampler` (polyphony and zone
+  maps) or `SimpleSampler` (single voice, zone maps through its Zone Map clip
+  source) instead.
+- The deprecated `CLATRSoundBank` type and its drawer. Use `SamplerZone` assets.
+
 ### Added
 
-- `MultiLevelSampler` now has a serialized `intensity` field, the starting intensity
-  used when Intensity Source is set to Manual. Its inspector already drew this field
-  but the component never declared it, so the inspector threw when opened. It
-  defaults to `100`, matching `IntensityRating`, so existing prefabs and scenes keep
-  their current behaviour. Runtime changes still go through `SetIntensity()`.
+- `VolumeControlVariable.Decibels`, for getting and setting the volume in dB.
+- `LerpingFloatSmoother.useUnscaledTime`, to keep smoothing while the game is
+  paused.
+- `DestroyAfterPlayingSampler.maxSecondsToWaitForPlay` (default 5 s). If the
+  sampler was asked to play but never starts, the object is destroyed instead of
+  living forever. The wait only begins once a play has been requested and its
+  scheduled start has passed, so samplers waiting for gameplay and deliberately
+  delayed sounds are not affected.
+- `VoicePool.OnVoiceCreated`, raised for every voice the pool creates.
+- `AudioEnvelopeBase.CancelPendingStop()`, to take back a delayed envelope stop.
+- `AHDSREnvelopeProcessor.GetAttackHoldDecayTime()` and `GetSustainAmount()`.
+- Automated tests in `Tests/` (EditMode and PlayMode, Unity Test Framework). They
+  cover the math helpers, value filters, cyclers, interval parsing, the volume
+  control variable, the envelope modulation processor, the volume fader's audio
+  hand-off and voice pool voice management. They compile only in projects that
+  list the package under `testables`.
 
 ### Fixed
+
+Samplers
+
+- `SimpleSampler` played reversed notes from the wrong end of the clip, because
+  the start position was computed before the playback direction was known.
+- `SimpleSampler` notes that were scheduled to stop and then retriggered with
+  legato stopped at the old scheduled end time. Legato retriggers now clear the
+  pending end and restart a releasing envelope.
+- A newer `Play` or `Stop` on `SimpleSampler` and `AHDSRAudioEnvelope` now cancels
+  stale delayed starts, stops, and releases, which before could stop a fresh note.
+- `SimplePoolSampler.PlayOnObject` passed `randomClipPosition` into the
+  `worldPositionStays` parameter. Its modulators now also reach voices created
+  after registration.
+- `SimplePoolSampler` with a stop zone stops the other playing voices before it
+  plays the stop clip, no longer plays a play-zone clip on stop, plays the stop
+  clip once even when the play zone loops, and plays nothing (rather than the
+  previous clip) when the stop zone has no samples.
+- `SimplePoolSampler` and `Sampler2D` apply "override prefab settings" to voices
+  the pool creates later, and to a pool assigned with `SetVoicePool`.
+- `VoicePool` builds its voices on demand if `Play` runs before `Awake`, replaces
+  voices that were destroyed (for example along with an object they were attached
+  to), and cleans up voices parented elsewhere when it is destroyed. `Voices()`
+  now returns only live voices and never creates objects, and the pool creates
+  no voices while a scene unloads or the application quits.
+- `SimplePoolSampler.CancelPendingStopRequests` and the same method on `Sampler2D`
+  only revive the voices their last `Stop` stopped, instead of every voice
+  (which brought back notes released earlier).
+- `Sampler2D` override clips now respect the loop mode, and `randomClipPosition`
+  is forwarded to the voice.
+- `LayeredOneShotSampler`: `Play(int)` uses the given intensity, `Stop` cancels
+  layers that are still waiting on their delay, and delayed layers keep the
+  pitch of the event that started them.
+- `SyncedSamplersPlayer` reports its scheduled start and stop times, includes
+  external event delays, tolerates destroyed samplers in its list, no longer
+  cancels its own initialization when stopped early, and cancels a pending
+  play-on-awake when the component is disabled. `IsPlaying()` now reports whether
+  any of its samplers is playing (it always returned false).
+- `AudioParticleEmitter` and `AudioParticlePooledEmitter` no longer run two
+  emission loops at once after a quick stop and start, no longer require a
+  sampler zone for zone volume and pitch, and no longer send duplicate
+  play and stop events. `DidRequestStop` is sent once, when the stop is
+  requested, so listeners can schedule a release ahead of it. The pooled
+  emitter's lifespan now counts from the scheduled start.
+
+Envelopes and modulation
+
+- `AHDSRAudioEnvelope` and the envelope processors re-read their envelope data on
+  every start, so edits to a shared envelope asset take effect and a per-note
+  release override no longer leaks into the shared asset or the next note.
+- `SetReleaseTimeOverride` during the release segment now retimes that release.
+- `AHDSRAudioEnvelope.DoesNotSustain()` and `AttackHoldDecayTime()` report the
+  values the envelope is actually using, and `SetAttack`/`SetHold`/`SetDecay`/
+  `SetSustain`/`SetRelease` no longer throw when no envelope data is assigned.
+- `EnvelopeToSamplerMods`: a stop now cancels a delayed start that has not
+  happened yet.
+- `MusicalPitchModulator` in local mode now applies its transposition.
+- `FloatToHPFilterMod` and `FloatToLPFilterMod` no longer override the clamp
+  setting chosen in the inspector.
+- `LerpingFloatSmoother.SetTarget` respects its input filter. A value rejected only
+  as a repeat still counts as held input, so the smoother does not head home while
+  the input is held, and returns to a held value it was leaving.
+- `SmoothVolumeFader` hands each new fade to the audio thread in one atomic step
+  (it could previously see a half-updated fade and click), and jumps straight to
+  the target when the fade is shorter than one sample.
+- `AHDSRAudioEnvelope`: a delayed stop cancels a delayed start due at or after it.
+  Disabling the component stops its pending timers instead of letting them act
+  on a later note, and deactivating its GameObject resets it so the next note
+  attacks from silence. Start and stop delays now also work while only the
+  component is disabled.
+- `SimpleSampler`: a note scheduled to stop after its delayed start now plays and
+  releases normally, a legato retrigger cancels the envelope's pending stop, an
+  aborted synced play no longer changes the pitch of the note already playing, and
+  the previous note's envelope finishing can no longer cancel a new note that is
+  waiting on a delayed start. A stop that comes before a pending note starts
+  cancels that note cleanly.
+- `AudioParticleEmitter` and `AudioParticlePooledEmitter` can play override clips
+  without a sampler zone, and `SetSamplerZone(null)` no longer throws.
+- `EnvelopeToSamplerMods` in FixedUpdate mode now uses real time, like Update mode.
+
+Music
+
+- `LayeredMusicPlayer` skips layers with no clip, falls back to the standard
+  channel prefab when no ambisonic prefab is assigned, and fully destroys old
+  channels on `LoadMusic`. Old channels that are still sounding (a fade-out
+  from `Stop()`, or a OneShotOnStop layer) are kept until they go quiet.
+- `PlaybackChannel` finds transition players on child objects, never destroys its
+  own channel object when removing a transitions player, and a new fade cancels
+  any pending scheduled fade or post-fade stop.
+- `MusicPlaylistPlayer`: Stop After Playing now plays exactly once,
+  `PlayByScenarioTag` no longer skips a track when nothing is playing,
+  track length uses the clip's own sample rate, Playlist Position intensity is
+  clamped to the playlist, and an empty or missing playlist no longer throws.
+- `SimpleMusicPlayer` applies `SetVolume` and `SetIntensity` immediately, honours
+  a scheduled `Stop` time (a later `Play` cancels it), and no longer treats the
+  default scheduled time of 0 as a sync point.
+- `SamplerMusicPlayer` reloads its clip before each play and recomputes volume
+  on `SetVolume`.
+
+Utilities and triggers
+
+- `TimeSignature` presets had duplicate ids.
+- `IntervalSet` parsing tolerates extra whitespace and skips invalid entries
+  instead of throwing. `SharedIntervalSet` returns 0 when it has no intervals.
+- `CLMathWindowedAverage` clamps its window size and resets correctly.
+- `CLMath.ScaleValue` and `ApplyPowerCurveToRange` with a power curve no longer
+  return NaN for negative ranges with fractional powers. Results are unchanged
+  wherever they were previously defined.
+- Cyclers with a count of zero no longer throw.
+- Repeated-value filters no longer treat the first input as a repeat of `0`.
+- `CLATRRuntimeTools.FindNearbyInstanceOfClass` treats destroyed Unity objects as
+  missing.
+- `PlaySoundOnStartOrDestroy` no longer spawns objects while the application is
+  quitting or a scene is unloading, and its 2D option now applies on the sampler
+  path.
+- `DestroyAfterPlayingSampler` finds its sampler in `Start`, after the sampler has
+  initialized.
+- `SamplerZoneMap` and `Sampler2DZoneMap` distribute commands no longer throw on
+  an empty map.
+- `PitchTracker` clamps its frequency bins and resets its output when stopped.
+
+Editor
 
 - The `TriggerSamplerByFastDirectionChange` inspector no longer throws in
   Velocity Scaled mode. It drew "Output Start"/"End" sliders bound to top-level
@@ -26,9 +188,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `CLATRSampler.masterVolume` and `masterPitch` were `protected` without
   `[SerializeField]`, so Unity did not serialize them and `FindProperty` returned
   null. This affected the inspectors for `AudioParticleEmitter`,
-  `AudioParticlePooledEmitter`, `MultiLevelSampler`, `PolySampler`, `Sampler2D`,
-  and `SimplePoolSampler`. Existing prefabs and scenes pick up the default of
-  `1.0`, which is what they already used at runtime.
+  `AudioParticlePooledEmitter`, `Sampler2D`, and `SimplePoolSampler`. Existing
+  prefabs and scenes pick up the default of `1.0`, which is what they already used
+  at runtime.
+- The ranged AHDSR envelope drawer finds its data when it is stored as a sibling
+  `envelopeData` field.
+- Percentage sliders respect a non-zero minimum.
+- Music player transport buttons are disabled outside Play Mode, where they had
+  no effect.
+
+### Changed
+
+- Documentation and contributor guides point to GitHub (`main` branch, Releases
+  page) instead of the old Bitbucket repository.
+- `Tools/release.py` targets `main` and rejects malformed `--date` values.
 
 ## [2.0.0] - 2026-08-11
 
@@ -58,5 +231,5 @@ reflects the breaking change to how the library is consumed.
 
 ## [1.6.1] - 2024-11-09
 
-Last release published as a `.unitypackage` and DLL set. Release history prior to
-the UPM restructure is recorded in the `DLL/` directory at the repository root.
+Last release published as a `.unitypackage` and DLL set, before the UPM
+restructure. Earlier release history was not carried over to this repository.

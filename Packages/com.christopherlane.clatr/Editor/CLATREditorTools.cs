@@ -260,7 +260,7 @@ namespace CLATR
 
 			EditorGUILayout.MinMaxSlider(guiContent, ref currentMin, ref currentMax, minValue, maxValue);
 			EditorGUI.indentLevel++;
-			EditorGUILayout.LabelField("  ", "Min: " + ((currentMin / (maxValue - minValue)) * 100).ToString(roundingString) + "%" + "  Max: " + ((currentMax / (maxValue - minValue)) * 100).ToString(roundingString) + "%");
+			EditorGUILayout.LabelField("  ", "Min: " + ValueToPercent(currentMin, minValue, maxValue).ToString(roundingString) + "%" + "  Max: " + ValueToPercent(currentMax, minValue, maxValue).ToString(roundingString) + "%");
 			EditorGUI.indentLevel--;
 
 			if (EditorGUI.EndChangeCheck())
@@ -276,14 +276,14 @@ namespace CLATR
 		{
 			EditorGUI.BeginProperty(GUILayoutUtility.GetRect(0, 0), guiContent, valueProperty);
 
-			int currentValue = (int)(valueProperty.floatValue / (maxValue - minValue) * 100);
+			int currentValue = Mathf.RoundToInt(ValueToPercent(valueProperty.floatValue, minValue, maxValue));
 
             EditorGUI.BeginChangeCheck();
 
 			currentValue = EditorGUILayout.IntSlider(guiContent, currentValue, 0, 100);
 
             if (EditorGUI.EndChangeCheck())
-				valueProperty.floatValue  = (currentValue * 0.01f) * (maxValue - minValue);
+				valueProperty.floatValue = PercentToValue(currentValue, minValue, maxValue);
             EditorGUI.EndProperty();
 		}
 		
@@ -291,15 +291,30 @@ namespace CLATR
 		{
 			EditorGUI.BeginProperty(position, guiContent, valueProperty);
 
-			int currentValue = (int)(valueProperty.floatValue / (maxValue - minValue) * 100);
+			int currentValue = Mathf.RoundToInt(ValueToPercent(valueProperty.floatValue, minValue, maxValue));
 
 			EditorGUI.BeginChangeCheck();
 			
 			currentValue = EditorGUI.IntSlider(position, guiContent, currentValue, 0, 100);
 
 			if (EditorGUI.EndChangeCheck())
-				valueProperty.floatValue  = (currentValue * 0.01f) * (maxValue - minValue);
+				valueProperty.floatValue = PercentToValue(currentValue, minValue, maxValue);
 			EditorGUI.EndProperty();
+		}
+
+		/// <summary>
+		/// Position of a value within min..max, as 0-100. Accounts for a non-zero minimum.
+		/// </summary>
+		static float ValueToPercent(float value, float minValue, float maxValue)
+		{
+			float range = maxValue - minValue;
+			if (Mathf.Approximately(range, 0f)) return 0f;
+			return (value - minValue) / range * 100f;
+		}
+
+		static float PercentToValue(float percent, float minValue, float maxValue)
+		{
+			return minValue + (percent * 0.01f) * (maxValue - minValue);
 		}
 
 		public static void WarningText(string text)

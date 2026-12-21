@@ -21,34 +21,76 @@ public class SyncedSamplersPlayer : CLATRSampler
     /// </summary>
     public double SyncDelay = 0.05;
     
+    private Coroutine initRoutine;
+    private Coroutine delayedPlayRoutine;
+
     #region Unity Events
 
     private void Awake(){
         samplerEventDispatcher = new SamplerEventDispatcher();
-
-        StartCoroutine(WaitForSamplersToInit());
     }
     
     private void OnEnable(){
+        //Started here rather than in Awake so it resumes if the object was disabled before every sampler finished initializing.
+        if (!isInitialized && initRoutine == null) {
+            initRoutine = StartCoroutine(WaitForSamplersToInit());
+        }
+
         if (playOnAwake) {
-            StartCoroutine(DelayedPlayRequest(playOnAwakeDelay));
+            delayedPlayRoutine = StartCoroutine(DelayedPlayRequest(playOnAwakeDelay));
         }
     }
 
     private void OnDisable(){
-        Stop(releaseTimeOverride: 0);
+        //Unity stops coroutines when the GameObject is deactivated, but not when only this component is disabled,
+        //so stop them explicitly. A pending play-on-awake must not fire on a disabled player.
+        if (initRoutine != null) {
+            StopCoroutine(initRoutine);
+            initRoutine = null;
+        }
+        if (delayedPlayRoutine != null) {
+            StopCoroutine(delayedPlayRoutine);
+            delayedPlayRoutine = null;
+        }
+
+
+        //Nothing has played yet if we never finished initializing (also avoids warnings during teardown).
+        if (isInitialized) {
+            Stop(releaseTimeOverride: 0);
+        }
     }
 
     #endregion
+
+    /// <summary>
+    /// The assigned samplers, skipping empty slots and destroyed samplers.
+    /// </summary>
+    private IEnumerable<CLATRSampler> LiveSamplers(){
+        if (samplers == null) yield break;
+        foreach (var sampler in samplers) {
+            if (sampler != null) yield return sampler;
+        }
+    }
     
     #region Implementing ISampler
+
+    /// <summary>
+    /// True if any of the synced samplers is playing.
+    /// </summary>
+    public override bool IsPlaying(){
+        foreach (var sampler in LiveSamplers()) {
+            if (sampler.IsPlaying()) return true;
+        }
+        return false;
+    }
+
 
     /// <summary>
     /// Load a specific clip for the next play on all associated samplers.
     /// </summary>
     /// <param name="clip"></param>
     public override void LoadClip(AudioClip clip){
-        foreach (var sampler in samplers) {
+        foreach (var sampler in LiveSamplers()) {
             sampler.LoadClip(clip);
         }
     }
@@ -58,7 +100,7 @@ public class SyncedSamplersPlayer : CLATRSampler
     /// </summary>
     /// <param name="loopState"></param>
     public override void SetLoopMode(bool loopState){
-        foreach (var sampler in samplers) {
+        foreach (var sampler in LiveSamplers()) {
             sampler.SetLoopMode(loopState);
         }
     }
@@ -69,7 +111,7 @@ public class SyncedSamplersPlayer : CLATRSampler
     /// <returns></returns>
     public override bool GetLoopMode(){
         //If *any* samplers are in looping mode, return true.
-        foreach (var sampler in samplers) {
+        foreach (var sampler in LiveSamplers()) {
             if (sampler.GetLoopMode() == true) {
                 return true;
             }
@@ -92,13 +134,15 @@ public class SyncedSamplersPlayer : CLATRSampler
         //Reset external delay before sending the play request, in case any listeners will add to the start delay.         
         externalEventStartDelay = 0;
         samplerEventDispatcher.SendOnSamplerWillRequestPlay();
-        
-        var syncedScheduledTime = scheduledTime;
-        if (syncedScheduledTime == 0) {
-            syncedScheduledTime = AudioSettings.dspTime;
-        }
-        foreach (var sampler in samplers) {
-            sampler.Play(volumeScale, pitchScale, syncedScheduledTime + SyncDelay, randomClipPosition);
+
+        //The default of 0 means "now". Other times, including past and negative ones, are passed through unchanged:
+        //samplers that sync their clip position to the scheduled time use a past time to start partway into the clip.
+        //Listeners may have added a start delay above.
+        double syncedScheduledTime = (scheduledTime == 0 ? AudioSettings.dspTime : scheduledTime) + externalEventStartDelay + SyncDelay;
+        currentScheduledStart = System.Math.Max(syncedScheduledTime, AudioSettings.dspTime);
+
+        foreach (var sampler in LiveSamplers()) {
+            sampler.Play(volumeScale, pitchScale, syncedScheduledTime, randomClipPosition);
         }
         
         samplerEventDispatcher.SendOnSamplerDidRequestPlay();
@@ -117,68 +161,72 @@ public class SyncedSamplersPlayer : CLATRSampler
         externalEventStopDelay = 0;         
         samplerEventDispatcher.SendOnSamplerWillRequestStop();
         
-        StopAllCoroutines();
-        var syncedScheduledTime = scheduledTime;
-        if (syncedScheduledTime == 0) {
-            syncedScheduledTime = AudioSettings.dspTime;
+        //Cancel a play-on-awake that has not happened yet (but not the initialization routine).
+        if (delayedPlayRoutine != null) {
+            StopCoroutine(delayedPlayRoutine);
+            delayedPlayRoutine = null;
         }
-        foreach (var sampler in samplers) {
-            sampler.Stop(syncedScheduledTime + SyncDelay, releaseTimeOverride);
+
+        double syncedScheduledTime = (scheduledTime == 0 ? AudioSettings.dspTime : scheduledTime) + externalEventStopDelay + SyncDelay;
+        currentScheduledStop = System.Math.Max(syncedScheduledTime, AudioSettings.dspTime);
+
+        foreach (var sampler in LiveSamplers()) {
+            sampler.Stop(syncedScheduledTime, releaseTimeOverride);
         }
         
         samplerEventDispatcher.SendOnSamplerDidRequestStop();
     }
 
     public override void RegisterEventPitchModulator(CLATRModulator<float> modulator){
-        foreach (var sampler in samplers) {
+        foreach (var sampler in LiveSamplers()) {
             sampler.RegisterEventPitchModulator(modulator);
         }
     }
 
     public override void UnregisterEventPitchModulator(CLATRModulator<float> modulator){
-        foreach (var sampler in samplers) {
+        foreach (var sampler in LiveSamplers()) {
             sampler.UnregisterEventPitchModulator(modulator);
         }
     }
 
     public override void RegisterPitchModulator(CLATRModulator<float> modulator){
-        foreach (var sampler in samplers) {
+        foreach (var sampler in LiveSamplers()) {
             sampler.RegisterPitchModulator(modulator);
         }
     }
     
     public override void UnregisterPitchModulator(CLATRModulator<float> modulator){
-        foreach (var sampler in samplers) {
+        foreach (var sampler in LiveSamplers()) {
             sampler.UnregisterPitchModulator(modulator);
         }
     }
     
     public override void RegisterVolumeModulator(CLATRModulator<float> modulator){
-        foreach (var sampler in samplers) {
+        foreach (var sampler in LiveSamplers()) {
             sampler.RegisterVolumeModulator(modulator);
         }
     }
     
     public override void UnregisterVolumeModulator(CLATRModulator<float> modulator){
-        foreach (var sampler in samplers) {
+        foreach (var sampler in LiveSamplers()) {
             sampler.UnregisterVolumeModulator(modulator);
         }
     }
 
     public override void CancelPendingStopRequests(){
-        foreach (var sampler in samplers) {
+        foreach (var sampler in LiveSamplers()) {
             sampler.CancelPendingStopRequests();
         }
     }
 
     public override void SetPanPosition(float panning){
-        foreach (var sampler in samplers) {
+        foreach (var sampler in LiveSamplers()) {
             sampler.SetPanPosition(panning);
         }
     }
 
     public override void SetStartPositionRange(float min, float max){
-        foreach (var sampler in samplers) {
+        foreach (var sampler in LiveSamplers()) {
             sampler.SetStartPositionRange(min, max);
         }
     }
@@ -186,12 +234,14 @@ public class SyncedSamplersPlayer : CLATRSampler
     #endregion
 
     IEnumerator WaitForSamplersToInit(){
-        foreach (var sampler in samplers) {
-            while (!sampler.IsInitialized) {
+        foreach (var sampler in LiveSamplers()) {
+            while (sampler != null && !sampler.IsInitialized) {
                 yield return null;
             }
         }
         
+        initRoutine = null;
+        if (isInitialized) yield break;
         isInitialized = true;
         SendOnSamplerInitialized();
     }
@@ -199,10 +249,14 @@ public class SyncedSamplersPlayer : CLATRSampler
     IEnumerator DelayedPlayRequest(float delayTimeSeconds){
         double playTime = AudioSettings.dspTime + delayTimeSeconds;
         
-        if (!isInitialized) {
-            yield return StartCoroutine(WaitForSamplersToInit());
+        //Wait for the single initialization routine started in OnEnable, rather than starting a second one.
+        while (!isInitialized) {
+            yield return null;
         }
-        yield return new WaitForSeconds(delayTimeSeconds);
-        Play(scheduledTime: playTime);
+        yield return new WaitForSecondsRealtime(delayTimeSeconds);
+        delayedPlayRoutine = null;
+        //Initialization may have taken longer than the delay; never ask for a start in the past, which would make
+        //synced samplers start partway into their clips.
+        Play(scheduledTime: System.Math.Max(playTime, AudioSettings.dspTime));
     }
 }

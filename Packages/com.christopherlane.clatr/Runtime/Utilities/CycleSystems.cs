@@ -57,7 +57,7 @@ namespace CLATR
         /// <summary>
         /// Gets the next value from the cycler.
         /// </summary>
-        /// <returns>The value.</returns>
+        /// <returns>The value. With a count of 0, every cycler returns 0, so callers must not index an empty collection with it.</returns>
 		T GetNext();
 
 		void SetNextIndex(int index);
@@ -93,7 +93,7 @@ namespace CLATR
 
         public void SetNextIndex(int index)
 		{
-			if (numItems > index)
+			if (index >= 0 && numItems > index)
 			{
 				currentValue = index;
 			}
@@ -123,9 +123,9 @@ namespace CLATR
 
 		public int GetNext()
 		{
-			if (numItems == 1)
+			if (numItems <= 1)
 			{
-				return currentValue;
+				return 0;
 			}
             
 			// If more than one item in count, we can do the up/down math.
@@ -147,7 +147,7 @@ namespace CLATR
 
 		public void SetNextIndex(int index)
 		{
-			if (numItems > index)
+			if (index >= 0 && numItems > index)
 			{
 				currentValue = index;
 			}
@@ -182,12 +182,12 @@ namespace CLATR
 				useOverride = false;
 				return manualOverrideValue;
 			}
-			return Random.Range(0, numItems);
+			return numItems > 0 ? Random.Range(0, numItems) : 0;
 		}
 
 		public void SetNextIndex(int index)
 		{
-			if (numItems > index)
+			if (index >= 0 && numItems > index)
 			{
 				manualOverrideValue = index;
 				useOverride = true;
@@ -227,15 +227,18 @@ namespace CLATR
 
 		public void SetNextIndex(int index)
 		{
-			if (numItems > index)
+			if (index >= 0 && numItems > index)
 			{
 				manualOverrideValue = index;
-                useOverride = true;
+				useOverride = true;
 			}
 		}      
 
 		int PullItem()
 		{
+			//Nothing to shuffle (count of 0).
+			if (bag.Count == 0) return 0;
+
 			int chosenValue = bag[bag.Count - 1];
 			bag.RemoveAt(bag.Count - 1);
 
