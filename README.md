@@ -44,14 +44,27 @@ same URL directly to your project's `Packages/manifest.json` under `dependencies
 
 ### Manual install
 
-If you would rather not use the Package Manager, download the latest
-`CLATR_AudioTools.unitypackage` from this repository's **Releases** page and
-import it with **Assets → Import Package → Custom Package…**. It installs to
+If you would rather not use the Package Manager, download
+`CLATR_AudioTools_v<version>.unitypackage` from this repository's **Releases** page
+and import it with **Assets → Import Package → Custom Package…**. It installs to
 `Assets/CLATR/`.
 
 Pick one route or the other. Both install the same files with the same asset GUIDs,
 so a project containing both gets duplicate types and will not compile — if you are
 switching between them, delete the old copy first.
+
+### Precompiled DLLs
+
+For the library without its source, download
+`CLATR_AudioTools_DLL_v<version>.unitypackage` from the **Releases** page and import
+it the same way. It installs `CLATR.Runtime.dll`, `CLATR.Editor.dll` (with their
+code hints) and the prefabs to `Assets/Plugins/CLATR/`. The same files are in the
+repository under `Build/DLL/<version>/`.
+
+Don't combine the DLLs with either source route. Unity also identifies components
+in a DLL differently from components in source files, so a project that switches
+between the DLLs and the source loses its component references. Upgrading from
+one DLL release to the next keeps them.
 
 ### Either way
 

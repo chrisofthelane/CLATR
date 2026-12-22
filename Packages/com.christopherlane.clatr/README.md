@@ -22,10 +22,15 @@ To pin a specific release, append a tag:
 https://github.com/chrisofthelane/CLATR.git?path=Packages/com.christopherlane.clatr#v2.0.0
 ```
 
-Prefer a plain download? Grab the latest `CLATR_AudioTools.unitypackage` from the
+Prefer a plain download? Grab `CLATR_AudioTools_v<version>.unitypackage` from the
 repository's **Releases** page and use **Assets → Import Package → Custom
 Package…**; it installs to `Assets/CLATR/`. Use one route or the other, not both —
 they share asset GUIDs, so a project with both will not compile.
+
+Precompiled DLLs are on the same page as `CLATR_AudioTools_DLL_v<version>.unitypackage`,
+which installs to `Assets/Plugins/CLATR/`. Don't combine them with the source, and
+note that switching a project between the DLLs and the source loses its component
+references.
 
 Or add the git URL directly to `Packages/manifest.json`:
 

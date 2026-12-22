@@ -7,11 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-22
+
+Packaging and review release. CLATR is now a Unity package (UPM) installed by git
+URL, and this release also fixes many bugs, removes deprecated components, adds doc
+comments for the whole public API, a user guide, automated tests and precompiled
+DLL builds. Read **Breaking** before upgrading.
+
 ### Breaking
 
 - CLATR now requires Unity 6000.3 or later (it was 6000.0). 6000.3 is the oldest
   Unity line whose Apple silicon Editor runs without Rosetta 2, so it is the oldest
   one the package is built and tested on.
+- Projects that keep their own code in an assembly definition must now add an
+  explicit reference to `CLATR.Runtime`. Scripts in `Assets/` outside any assembly
+  definition are unaffected, since `CLATR.Runtime` is auto-referenced.
+- The main installation route is now the Package Manager, by git URL. Remove any
+  previously imported copy of the library from `Assets/` before installing the
+  package, or the duplicate types will collide. A source `.unitypackage` and a
+  precompiled DLL `.unitypackage` are also attached to each release.
+- The precompiled DLLs are now built by `Tools/build_dlls.py` and have new, fixed
+  GUIDs. Projects that used the DLLs from earlier versions lose their CLATR
+  component references when they switch to these.
 - `VolumeControlVariable.Value` is now linear gain in both directions. Before, the
   getter returned linear gain but the setter expected decibels, so
   `v.Value = v.Value` changed the volume. Code that set `Value` in decibels must
@@ -261,6 +278,10 @@ Editor
 
 ### Changed
 
+- Restructured the library as a Unity package (UPM) installable by git URL. The
+  library previously shipped only as a `.unitypackage` and as precompiled DLLs.
+- Runtime scripts now build into the `CLATR.Runtime` assembly and editor scripts
+  into `CLATR.Editor`, replacing the single predefined `Assembly-CSharp`.
 - Sampler zones set to OneShotOnStart now play to their end when the sampler is
   stopped. Before, they behaved like NonLooping. `SimpleSampler`,
   `SimplePoolSampler` and `Sampler2D` leave these notes playing on `Stop`.
@@ -269,27 +290,6 @@ Editor
 - Documentation and contributor guides point to GitHub (`main` branch, Releases
   page) instead of the old Bitbucket repository.
 - `Tools/release.py` targets `main` and rejects malformed `--date` values.
-
-## [2.0.0] - 2026-08-11
-
-Distribution and packaging release. No runtime behaviour changed — the major version
-reflects the breaking change to how the library is consumed.
-
-### Changed
-
-- Restructured the library as a Unity package (UPM) installable by git URL. The
-  library previously shipped as a `.unitypackage` and as precompiled DLLs.
-- Runtime scripts now build into the `CLATR.Runtime` assembly and editor scripts
-  into `CLATR.Editor`, replacing the single predefined `Assembly-CSharp`.
-
-### Breaking
-
-- Projects that keep their own code in an assembly definition must now add an
-  explicit reference to `CLATR.Runtime`. Scripts in `Assets/` outside any assembly
-  definition are unaffected, since `CLATR.Runtime` is auto-referenced.
-- Installation is now by git URL rather than importing a `.unitypackage`. Remove any
-  previously imported copy of the library from `Assets/` before installing the
-  package, or the duplicate types will collide.
 
 ### Notes
 

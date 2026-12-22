@@ -22,6 +22,6 @@ namespace CLATR
 		public const string Version = "2.0.0";
 
 		/// <summary>Date this release was cut.</summary>
-		public const string ReleaseDate = "Aug 11, 2026";
+		public const string ReleaseDate = "Dec 22, 2026";
 	}
 }
