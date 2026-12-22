@@ -164,7 +164,8 @@ class Toolchain:
                         "NetStandard/compat/2.1.0/shims/netstandard/*.dll",
                         "NetStandard/Extensions/2.0.0/*.dll"):
             self.bcl += sorted(scripting.glob(pattern))
-        # Unity 6000.5 moved some engine types (such as PreserveAttribute) into Unity.Scripting.
+        # Unity 6000.5 and later moved some engine types (such as PreserveAttribute) into
+        # Unity.Scripting. Older Editors don't have it, so the glob matches nothing there.
         self.engine = (sorted(scripting.glob("Managed/UnityEngine/UnityEngine*.dll"))
                        + sorted(scripting.glob("Managed/UnityEngine/Unity.Scripting.dll")))
         # The UnityEditor*.dll files one folder up are the older all-in-one assemblies,
