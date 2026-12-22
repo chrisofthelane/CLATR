@@ -31,16 +31,16 @@ namespace CLATR
 		public FloatReference pitchFloatReference;
               
               
-		[SerializeField]
         /// <summary>
         /// The lowest frequency the pitch tracker should listen for.
         /// </summary>
+		[SerializeField]
 		private float lowestListeningFrequency;
 
-		[SerializeField]
 		/// <summary>
         /// The highest frequency the pitch tracker should listen for.
         /// </summary>
+		[SerializeField]
 		private float highestListeningFrequency;
 
 		/// <summary>

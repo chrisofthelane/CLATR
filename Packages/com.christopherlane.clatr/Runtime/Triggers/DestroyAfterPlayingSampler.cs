@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Destroys this GameObject once its sampler has played and finished. Also destroys it if the sampler is destroyed, or if a requested play never starts within a time limit.
+	/// </summary>
 	[AddComponentMenu("CLATR/Triggers/Destroy After Playing Sampler")]
 	public class DestroyAfterPlayingSampler : MonoBehaviour
 	{      
@@ -73,6 +76,8 @@ namespace CLATR
 			}         
 		}
 
+		/// <summary>Sets the sampler to watch, instead of finding one nearby.</summary>
+		/// <param name="sampler">The sampler to watch.</param>
 		public void SetSampler(CLATRSampler sampler)
 		{
 			this.sampler = sampler;

@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Modulates a sampler's pitch or volume with the averaged speed of a <see cref="VelocityTracker"/>, mapping the input filter's range onto the output range.
+	/// </summary>
 	[AddComponentMenu("CLATR/Modulation/Velocity To Sampler Mod")]
 	public class VelocityToSamplerMods : MonoBehaviour
 	{
@@ -24,9 +27,12 @@ namespace CLATR
 		[SerializeField]
 		private CLATRSampler sampler;
 
+		/// <summary>What the value modulates.</summary>
 		public enum ModulationTarget
 		{
+			/// <summary>The sampler's pitch (as a multiplier).</summary>
 			Pitch,
+			/// <summary>The sampler's volume (as a multiplier).</summary>
 			Volume
 		};
 

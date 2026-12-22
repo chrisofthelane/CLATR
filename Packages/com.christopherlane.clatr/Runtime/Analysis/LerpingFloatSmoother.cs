@@ -28,15 +28,20 @@ namespace CLATR
 		public UpdateRate updateRate;
 
         // Whether to lerp via fixed time, or frame-dependent dampening.
+		/// <summary>How the value moves toward its target.</summary>
 		public enum LerpMode
 		{
+		    /// <summary>Reaches each new target in a fixed time, <see cref="lerpSpeedInSeconds"/>.</summary>
 		    TimeInSeconds,
+            /// <summary>
+            /// Moves a fraction of the remaining distance each update, set by <see cref="lerpSpeedAsDampenFactor"/>. Slows as it nears the target, and depends on frame rate.
+            /// </summary>
             ContinuousDampening
 		}
 
         /// <summary>
         /// Whether to lerp using fixed time in seconds or a frame-dependent dampening approach.
-        /// </summary>a
+        /// </summary>
 		[SerializeField] private LerpMode lerpMode;
 
 		/// <summary>
@@ -44,6 +49,9 @@ namespace CLATR
 		/// </summary>
 		public float lerpSpeedAsDampenFactor;
 
+		/// <summary>
+		/// In TimeInSeconds mode, the time to reach a new target, in seconds. 0 jumps straight to it.
+		/// </summary>
 		public float lerpSpeedInSeconds;
 
 		/// <summary>

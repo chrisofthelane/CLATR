@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="TriggerSamplerByTimer"/>.</summary>
 [CustomEditor(typeof(TriggerSamplerByTimer))]
 [CanEditMultipleObjects]
 public class TriggerSamplerByTimerEditor : Editor
@@ -39,6 +40,7 @@ public class TriggerSamplerByTimerEditor : Editor
 		angleMaxProp = serializedObject.FindProperty("angleMax");      
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
 	{
 		TriggerSamplerByTimer myTrigger = (TriggerSamplerByTimer)target;

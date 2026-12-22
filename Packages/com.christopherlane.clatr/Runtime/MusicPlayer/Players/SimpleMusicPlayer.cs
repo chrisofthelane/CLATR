@@ -9,6 +9,9 @@ using System;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Plays one clip on this object's AudioSource. Can sync the clip position to a past scheduled time, so a track can join music that is already playing.
+	/// </summary>
 	[AddComponentMenu("CLATR/Music/Simple Music Player")]
 	[RequireComponent(typeof(AudioSource))]
 	public class SimpleMusicPlayer : MusicPlayer
@@ -21,6 +24,7 @@ namespace CLATR
         [TextArea]
         private string implementationNotes;
 
+		/// <summary>The clip to play. To change it at runtime, use <see cref="SetClip"/>.</summary>
 		public AudioClip audioClip;
 
 		[SerializeField, Range(0.0f, 1.0f)]
@@ -31,6 +35,7 @@ namespace CLATR
 
 		[SerializeField]
 		private bool loop;
+		/// <summary>Whether the clip loops. Setting it also updates the AudioSource.</summary>
 		public bool Loop
 		{
 			get
@@ -47,16 +52,23 @@ namespace CLATR
         [SerializeField]
         private bool syncClipPositionToScheduledTime;
 
+		/// <summary>The current intensity, 0 to 100. Set by <see cref="SetIntensity"/>.</summary>
 		public IntReference intensity;
 
+		/// <summary>What <see cref="SetIntensity"/> changes.</summary>
 		public enum IntensityDestination
 		{
+			/// <summary>Intensity is stored but changes nothing.</summary>
 			None,
+			/// <summary>Intensity scales the volume through a volume curve (<see cref="CLMath.NormalizedFloatToVolumeCurve"/>): 100 is full master volume, 0 is silent.</summary>
 			Volume,
+            /// <summary>Intensity is written to a FloatVariable.</summary>
             FloatVariable,
+            /// <summary>Intensity is written to an IntVariable.</summary>
             IntVariable
         }
         
+		/// <summary>What <see cref="SetIntensity"/> changes.</summary>
 		public IntensityDestination intensityDestination;
         
 		[SerializeField]
@@ -106,6 +118,10 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>
+		/// Sets the clip and rewinds the AudioSource to its start. Takes effect on the next <see cref="Play"/>.
+		/// </summary>
+		/// <param name="newClip">The clip to play.</param>
 		public void SetClip(AudioClip newClip)
         {
             audioClip = newClip;
@@ -115,6 +131,8 @@ namespace CLATR
 
 		#region Implementing Music Player
 
+		/// <summary>Plays the clip. Cancels a stop that was scheduled earlier.</summary>
+		/// <param name="scheduledTime">DSP time to start at; 0 means now. With sync clip position on, a time in the past starts the clip partway in, as if it had started then (wrapping around for looping clips).</param>
 		public override void Play(double scheduledTime = 0)
 		{
 			if (AudioSourceComponent && audioClip != null)
@@ -158,10 +176,13 @@ namespace CLATR
             return (int)(startOffsetInSeconds * audioClip.frequency);
         }
 
+        /// <inheritdoc/>
         public override float GetVolume(){
 	        return masterVolume;
         }
 
+        /// <summary>Sends an intensity value, applied as set by <see cref="intensityDestination"/>.</summary>
+        /// <param name="newIntensity">Intensity, 0 to 100.</param>
         public override void SetIntensity(int newIntensity)
 		{
 			intensity.Value = newIntensity;
@@ -183,6 +204,8 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>Sets the master volume. Applies at once to a playing clip.</summary>
+		/// <param name="newVolume">Linear volume, 0 to 1.</param>
 		public override void SetVolume(float newVolume)
 		{
 			masterVolume = newVolume;
@@ -190,6 +213,9 @@ namespace CLATR
 			if (AudioSourceComponent) AudioSourceComponent.volume = currentVolume;
 		}
 
+		/// <summary>Stops the clip, at once or at a scheduled time. There is no fade.</summary>
+		/// <param name="scheduledTime">DSP time to stop at; 0 or a past time stops now.</param>
+		/// <param name="releaseTimeOverride">Not used; this player does not fade.</param>
 		public override void Stop(double scheduledTime = 0, float releaseTimeOverride = 0f)
 		{
 			if (!AudioSourceComponent) return;
@@ -205,6 +231,7 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>Stops the clip and reapplies the clip, volume and loop settings to the AudioSource.</summary>
 		public override void ResetPlayer()
         {
 			Stop();
@@ -223,7 +250,7 @@ namespace CLATR
 		private void UpdateCurrentVolume()
 		{
 			currentVolume = intensityDestination == IntensityDestination.Volume
-				? masterVolume * (intensity.Value * 0.01f)
+				? masterVolume * CLMath.NormalizedFloatToVolumeCurve(Mathf.Clamp01(intensity.Value * 0.01f)) //Same curve as MusicPlaylistPlayer.
 				: masterVolume;
 		}
 	}

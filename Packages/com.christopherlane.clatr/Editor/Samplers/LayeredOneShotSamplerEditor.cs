@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="LayeredOneShotSampler"/>.</summary>
 [CustomEditor(typeof(LayeredOneShotSampler))]
 [CanEditMultipleObjects]
 public class LayeredOneShotSamplerEditor : Editor
@@ -39,6 +40,7 @@ public class LayeredOneShotSamplerEditor : Editor
 		remapVolumeMaxProp = serializedObject.FindProperty("remapVolumeMax");
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {      
 		LayeredOneShotSampler mySampler = (LayeredOneShotSampler)target;

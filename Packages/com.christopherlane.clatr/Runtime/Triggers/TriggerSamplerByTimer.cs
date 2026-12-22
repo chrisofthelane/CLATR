@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Plays a sampler again and again after random waits, for ambient one-shots such as birdsong. Can move the object to a random point around its starting position before each play.
+	/// </summary>
 	[AddComponentMenu("CLATR/Triggers/Trigger Sampler By Timer")]
 	public class TriggerSamplerByTimer : MonoBehaviour
 	{
@@ -21,15 +24,18 @@ namespace CLATR
 
 		[SerializeField]
 		private CLATRSampler sampler;
+		/// <summary>When the wait for the next play counts.</summary>
 		public enum TimerMode
 		{
+			/// <summary>Counts only while the sampler is silent, so the wait is the gap between sounds.</summary>
 			BetweenSounds,
+			/// <summary>Counts all the time, so the wait is from one start to the next.</summary>
 			Continuous
 		}
 
-        /// <summary>
-        /// Whether the timer restarts immediately after a sampler starts, or if it restarts only when the sampler has stopped.
-        /// </summary>
+		/// <summary>
+		/// Whether the wait counts only while the sampler is silent (BetweenSounds) or all the time (Continuous).
+		/// </summary>
 		public TimerMode timerMode;
 
         /// <summary>
@@ -37,40 +43,32 @@ namespace CLATR
         /// </summary>
 		public bool active = true;
 
-        /// <summary>
-        /// The shortest time between events.
-        /// </summary>
+		/// <summary>The shortest wait before the next play, in seconds of game time.</summary>
 		public float randomTimeMin = 0.0f;
 
-        /// <summary>
-        /// The longest time between events.
-        /// </summary>
+		/// <summary>The longest wait before the next play, in seconds of game time.</summary>
 		public float randomTimeMax = 0.0f;
 
-        /// <summary>
-        /// Whether to reposition the object on each new triggering.
-        /// </summary>
+		/// <summary>
+		/// If true, the object moves to a random point around its starting position before each play.
+		/// </summary>
 		public bool reposition = false;
 
-        /// <summary>
-        /// The minimum radius of a repositioning.
-        /// </summary>
+		/// <summary>The shortest distance from the starting position when repositioning.</summary>
 		public float radiusMin;
 
-		/// <summary>
-        /// The maximum radius of a repositioning.
-        /// </summary>
+		/// <summary>The longest distance from the starting position when repositioning.</summary>
 		public float radiusMax;
               
 		/// <summary>
-        /// The minimum angle of a repositioning.
-        /// </summary>
+		/// The lowest elevation when repositioning, in degrees above the horizontal (negative is below). The direction around is random.
+		/// </summary>
 		[Range(-90, 90)]
 		public float angleMin;
 
 		/// <summary>
-        /// The maximum angle of a repositioning.
-        /// </summary>
+		/// The highest elevation when repositioning, in degrees above the horizontal (negative is below).
+		/// </summary>
 		[Range(-90, 90)]
 		public float angleMax;
               
@@ -115,6 +113,8 @@ namespace CLATR
 
 		}
 
+		/// <summary>Turns the timer on or off. Turning it on starts a new random wait.</summary>
+		/// <param name="state">True to run the timer.</param>
 		public void SetActiveState(bool state)
 		{
 			active = state;

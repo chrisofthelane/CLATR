@@ -6,9 +6,11 @@ using UnityEditor;
 using UnityEngine;
 using CLATR;
 
+/// <summary>Draws fields marked with <see cref="CLATRShowOnlyAttribute"/>.</summary>
 [CustomPropertyDrawer(typeof(CLATRShowOnlyAttribute))]
 public class CLATRShowOnlyDrawer : PropertyDrawer
 {
+    /// <inheritdoc/>
     public override void OnGUI(Rect position, SerializedProperty prop, GUIContent label)
     {
         string valueStr;

@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="FloatToLPFilterMod"/>.</summary>
 [CustomEditor(typeof(FloatToLPFilterMod))]
 [CanEditMultipleObjects]
 public class FloatToLPFilterModEditor : Editor 
@@ -29,6 +30,7 @@ public class FloatToLPFilterModEditor : Editor
         inputFilterProp = serializedObject.FindProperty("inputFilter");
     }
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {      
         serializedObject.Update();

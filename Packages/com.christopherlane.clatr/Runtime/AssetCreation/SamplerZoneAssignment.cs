@@ -8,27 +8,19 @@ using UnityEngine;
 
 namespace CLATR
 {
-	/// <summary>
-    /// Mapping data for a sampler zone across an x axis.
-    /// </summary>
+	/// <summary>A zone placed on a <see cref="SamplerZoneMap"/>, with the range of values it plays in.</summary>
 	[System.Serializable]
 	public class SamplerZoneAssignment
     {
-		/// <summary>
-        /// The Sampler2D Zone to use in this mapping.
-        /// </summary>
+		/// <summary>The zone placed on the map.</summary>
 		public SamplerZone zone;
 
-        /// <summary>
-		/// Min/Max values for assignment on the X axis.
-        /// </summary>
+		/// <summary>The range of values the zone plays in, inclusive.</summary>
 		public ValueRange playRange;
 
-        /// <summary>
-		/// Evaluate whether a given value is inside the range of valid X values for this assignment.
-        /// </summary>
-        /// <returns><c>true</c>, if input is in the assigned range, <c>false</c> otherwise.</returns>
-        /// <param name="input">Input.</param>
+        /// <summary>Whether a value is inside the zone's play range.</summary>
+        /// <param name="input">The value to test.</param>
+        /// <returns>True if the value is in range (inclusive).</returns>
         public bool InRange(int input)
 		{
 			return playRange.InRange(input);

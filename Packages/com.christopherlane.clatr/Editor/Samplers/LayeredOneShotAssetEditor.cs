@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="LayeredOneShotAsset"/>.</summary>
 [CustomEditor(typeof(LayeredOneShotAsset))]
 public class LayeredOneShotAssetEditor : Editor
 {
@@ -18,6 +19,7 @@ public class LayeredOneShotAssetEditor : Editor
 		layersProp = serializedObject.FindProperty("layers");
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {        
         serializedObject.Update();

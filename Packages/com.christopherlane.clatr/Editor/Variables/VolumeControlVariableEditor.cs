@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 
 
+/// <summary>Custom Inspector for <see cref="CLATR.VolumeControlVariable"/>.</summary>
 [CustomEditor(typeof(CLATR.VolumeControlVariable))]
 public class VolumeControlVariableEditor : Editor
 {
@@ -20,6 +21,7 @@ public class VolumeControlVariableEditor : Editor
 		notesProp = serializedObject.FindProperty("notes");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
         serializedObject.Update();

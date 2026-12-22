@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="MusicPlaylistPlayer"/>.</summary>
 [CustomEditor(typeof(MusicPlaylistPlayer))]
 public class MusicPlaylistPlayerEditor : Editor
 {
@@ -52,6 +53,7 @@ public class MusicPlaylistPlayerEditor : Editor
 		logPlaylistRequestsProp = serializedObject.FindProperty("logPlaylistRequests");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
         serializedObject.Update();

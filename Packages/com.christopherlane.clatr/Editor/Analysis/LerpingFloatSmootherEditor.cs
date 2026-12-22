@@ -10,6 +10,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="LerpingFloatSmoother"/>.</summary>
 [CustomEditor(typeof(LerpingFloatSmoother))]
 [CanEditMultipleObjects]
 public class LerpingFloatSmootherEditor : Editor
@@ -41,6 +42,7 @@ public class LerpingFloatSmootherEditor : Editor
         useUnscaledTimeProp = serializedObject.FindProperty("useUnscaledTime");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
 		int startingIndent = EditorGUI.indentLevel;      

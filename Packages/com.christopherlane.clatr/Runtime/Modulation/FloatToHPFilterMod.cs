@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Sets an AudioHighPassFilter's cutoff from a float value each frame, mapping the input filter's range onto the output frequency range. With the input filter set to Bypass, the value is used directly as the cutoff in Hz.
+	/// </summary>
 	[AddComponentMenu("CLATR/Modulation/Float to HighPass Filter Mod")]
 	public class FloatToHPFilterMod : MonoBehaviour
 	{

@@ -9,6 +9,9 @@ using UnityEngine;
 
 namespace CLATR
 { 
+	/// <summary>
+	/// Plays one music layer for a <see cref="LayeredMusicPlayer"/>: drives the layer's sampler, its fades and its transition clips. Created and managed by the player.
+	/// </summary>
 	[System.Serializable]
 	public class PlaybackChannel : MonoBehaviour
 	{
@@ -46,7 +49,13 @@ namespace CLATR
 		private FloatModulator audioEffectFadeModulator;
 		private FloatModulator layerVolumeModulator = new FloatModulator();
 
+		/// <summary>
+		/// The transitions player this channel uses: its own, the shared one, or none, depending on the layer's transition source. Set up by <see cref="Setup"/>.
+		/// </summary>
 		public MusicTransitionsPlayer transitionsPlayer;
+		/// <summary>
+		/// The player's shared transitions player. Must be set before <see cref="Setup"/> for layers that use shared transitions.
+		/// </summary>
 		public MusicTransitionsPlayer sharedTransitionPlayer;
 
 		private SmoothVolumeFader audioEffectFader;
@@ -123,6 +132,10 @@ namespace CLATR
             }       
 		}
 
+        /// <summary>
+        /// Whether the channel's sampler is producing sound. Unlike <see cref="isPlaying"/>, this stays true while a layer plays at zero volume to stay in sync, and while it fades out.
+        /// </summary>
+        /// <returns>True if the sampler is playing.</returns>
         public bool SamplerIsPlaying(){
 	        return sampler != null && sampler.IsPlaying();
         }
@@ -185,13 +198,13 @@ namespace CLATR
 		}
 
         /// <summary>
-        /// <para>Begin playback of the audio on this channel.</para>
-        /// <para>Some sounds can begin playing, but with zero volume, to keep multiple channels in sync.</para>
-        /// <para>Will also trigger Start transitions, if appropriate.</para>
+        /// <para>Starts the layer's sampler. A layer can start at zero volume, to stay in sync with the others until it fades in.</para>
+        /// <para>In Advanced mode, also applies the layer's start delay and triggers its start transition.</para>
         /// </summary>
-        /// <param name="triggeringVolume">The volume to play the layer at. Even a zero value will still begin playback (for syncronization)</param>
-        /// <param name="startTime">Start time used to syncronize playback sample-accurately. Typically, passing in AudioSettings.dspTime is common.</param>
-        /// <param name="fadeTimeOverride">Optional override for fade-in time.</param>
+        /// <param name="triggeringVolume">Above 0, the layer fades in and counts as playing; 0 starts it silently. Also scales the start transition volume.</param>
+        /// <param name="startTime">DSP time to start at. A time in the past is passed on to the sampler, so a synced layer can start partway in.</param>
+        /// <param name="fadeTimeOverride">Fade-in time in seconds; -1 uses the configured fade time.</param>
+        /// <param name="randomClipPosition">If true, the sampler starts from a random point in the clip.</param>
         public void Play(float triggeringVolume, double startTime, float fadeTimeOverride = -1f, bool randomClipPosition = false)
 		{
 			//It is possible you want to start playing a sound to be in sync, but not hear it. Incoming volume will be 0 so isPlaying should be false.
@@ -223,12 +236,11 @@ namespace CLATR
 		}
 
         /// <summary>
-        /// <para>Stop playback on this channel.</para>
-        /// <para>Accounts for fade time, and can trigger Stop transitions.</para>
+        /// Fades out and stops the layer. In Advanced mode, also applies the layer's stop delay and triggers its stop transition.
         /// </summary>
-        /// <param name="transitionVolume">Transition volume.</param>
-        /// <param name="scheduledTime">DSP Time when this stop command should be executed on the Sampler.</param>
-        /// <param name="fadeTimeOverride">Optional override for fade-out time</param>
+        /// <param name="transitionVolume">Volume for the stop transition clip.</param>
+        /// <param name="scheduledTime">DSP time to start stopping at; 0 means now.</param>
+        /// <param name="fadeTimeOverride">Fade-out time in seconds; -1 uses the configured fade time and 0 cuts immediately.</param>
         public void Stop(float transitionVolume, double scheduledTime = 0, float fadeTimeOverride = -1f)
 		{
 			float scheduledDelay = scheduledTime > AudioSettings.dspTime ? (float)(scheduledTime - AudioSettings.dspTime) : 0.0f;
@@ -257,6 +269,9 @@ namespace CLATR
 			isPlaying = false;
 		}
 
+        /// <summary>
+        /// Cancels a scheduled sampler stop, a pending delayed fade and a pending stop after a fade-down.
+        /// </summary>
         public void CancelPendingStopRequests(){
 			sampler.CancelPendingStopRequests();
 			CancelPendingFade();
@@ -308,11 +323,10 @@ namespace CLATR
         }
 
 		/// <summary>
-        /// <para>Fades down an already playing track.</para>
-        /// <para>Also triggers a FadeDown Transition clip if appropriate.</para>
-        /// </summary>
-        /// <param name="triggeringVolume">The volume used for any fade transitions that accompany this fade down.</param>
-        
+		/// Fades down a playing layer. In Advanced mode, also applies the layer's fade-down delay and triggers its fade-down transition.
+		/// </summary>
+		/// <param name="triggeringVolume">Volume for the fade-down transition clip.</param>
+		/// <param name="stopAfterFade">If true, the sampler stops once the fade has finished. If false, it keeps playing silently so it stays in sync.</param>
 		public void FadeDown(float triggeringVolume = 1.0f, bool stopAfterFade = false){
 			switch(featureMode)
             {
@@ -407,6 +421,8 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>Sets the volume scale from the layer's intensity volume curve.</summary>
+		/// <param name="newVolumeScale">Linear volume multiplier, 0 to 1.</param>
 		public void UpdateIntensityVolumeScaling(float newVolumeScale){
 			intensityVolumeCurveModulator.SetValue(newVolumeScale);
 		}

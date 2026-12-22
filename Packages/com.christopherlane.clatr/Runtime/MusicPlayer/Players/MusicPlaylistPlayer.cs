@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Plays the entries of a <see cref="MusicPlaylistAsset"/> one after another on two alternating playback decks, so each track is scheduled to start exactly when the last one ends. Entries can be chosen by the playlist's cycle mode, by scenario tag or by index.
+	/// </summary>
 	[AddComponentMenu("CLATR/Music/Music Playlist Player")]
 	public class MusicPlaylistPlayer : MusicPlayer
 	{
@@ -19,6 +22,7 @@ namespace CLATR
 		[TextArea]
 		private string implementationNotes;
 
+		/// <summary>The playlist to play. To change it at runtime, use <see cref="LoadPlaylist"/>.</summary>
 		public MusicPlaylistAsset playlist;
 
 		/// <summary>
@@ -32,12 +36,17 @@ namespace CLATR
         /// </summary>
 		public enum TrackSelectionMode
 		{
+			/// <summary>Uses the playlist's own cycle mode (in order, shuffled, random ...).</summary>
 			PlaylistCycleMode,
+			/// <summary>Plays the entry that has <see cref="requestedTagToPlay"/>.</summary>
 			Tag,
+			/// <summary>Plays the entry at <see cref="ManualPlaylistIndex"/>.</summary>
 			Manual
 		}      
+		/// <summary>How the next entry is chosen.</summary>
 		public TrackSelectionMode trackSelectionMode;
 
+		/// <summary>The scenario tag to play in TrackSelectionMode.Tag.</summary>
 		public MusicScenarioTag requestedTagToPlay;
 
 		/// <summary>
@@ -45,10 +54,14 @@ namespace CLATR
 		/// </summary>
 		public enum TrackEndBehavior
 		{
+			/// <summary>Repeats the current entry until a different one is requested.</summary>
 			LoopCurrentTrack,
+			/// <summary>Moves on to the next entry, chosen by the track selection mode.</summary>
 			ProgressToNextTrack,
+			/// <summary>Plays one entry, then stops.</summary>
 			StopAfterPlaying
 		}
+		/// <summary>What happens when an entry finishes.</summary>
 		public TrackEndBehavior trackEndBehavior;
 
         /// <summary>
@@ -56,12 +69,20 @@ namespace CLATR
         /// </summary>
 		public enum IntensityDestination
 		{
+			/// <summary>Intensity is ignored.</summary>
 			None,
+			/// <summary>Intensity scales the volume through a volume curve (<see cref="CLMath.NormalizedFloatToVolumeCurve"/>): 100 is full volume, 0 is silent.</summary>
 			Volume,
+			/// <summary>
+			/// Intensity picks an entry by position: 0 is the first entry and 100 the last. Sets <see cref="ManualPlaylistIndex"/>, so it only changes what plays in Manual selection mode.
+			/// </summary>
 			PlaylistPosition,
+			/// <summary>Intensity is written to a FloatVariable.</summary>
 			FloatVariable,
+			/// <summary>Intensity is written to an IntVariable.</summary>
 			IntVariable,
 		}      
+		/// <summary>What <see cref="SetIntensity"/> changes.</summary>
 		public IntensityDestination intensityDestination;
 
 		[SerializeField]
@@ -515,10 +536,11 @@ namespace CLATR
 			}
 		}
 
-        /// <summary>
-		/// Stops all playdecks. Most cases should use regular Stop(), but this is for a full reset.
-        /// </summary>
-        /// <param name="scheduledTime">When to execute the stop.</param>
+		/// <summary>
+		/// Stops both playback decks and clears the current and next entries. Most cases should use <see cref="Stop"/>; this is for a full reset.
+		/// </summary>
+		/// <param name="scheduledTime">DSP time to stop at; 0 means now.</param>
+		/// <param name="releaseTimeOverride">Release time in seconds for this stop only; 0 uses the decks' envelope release.</param>
 		public void StopAll(double scheduledTime = 0, float releaseTimeOverride = 0f)
 		{
 			if (playbackDeckA != null) playbackDeckA.Stop(scheduledTime, releaseTimeOverride);
@@ -529,6 +551,8 @@ namespace CLATR
 			isPlaying = false;
 		}
 
+		/// <summary>Whether the player is playing, or has a play pending.</summary>
+		/// <returns>True while playing.</returns>
 		public bool IsPlaying()
 		{
 			return isPlaying;
@@ -548,6 +572,8 @@ namespace CLATR
 			playlistLoader.InitPlaylistLoader(playlist);
 		}
 
+		/// <summary>The number of entries in the current playlist.</summary>
+		/// <returns>The entry count, or 0 if no playlist is set.</returns>
 		public int GetNumberOfPlaylistEntries()
 		{
 			return playlist == null ? 0 : playlist.playlistEntries.Count;
@@ -564,6 +590,10 @@ namespace CLATR
 
 		#region Implementing Music Player
 
+		/// <summary>
+		/// Starts the playlist. If <see cref="playRequestsImmediately"/> is off and a track is playing, the new track waits for it to end.
+		/// </summary>
+		/// <param name="scheduledTime">DSP time to start at; 0 means now. A time in the past starts the track partway in, as if it had started then.</param>
 		public override void Play(double scheduledTime = 0)
 		{         
 			// If a scheduled time is given (ie, non-zero), we can use that to sync the clip/playback. Otherwise, start now (.dspTime)
@@ -580,12 +610,17 @@ namespace CLATR
 			}         
 		}
 
+		/// <summary>Stops the current track.</summary>
+		/// <param name="scheduledTime">DSP time to stop at; 0 means now.</param>
+		/// <param name="releaseTimeOverride">Release time in seconds for this stop only; 0 uses the deck's envelope release.</param>
 		public override void Stop(double scheduledTime = 0, float releaseTimeOverride = 0f)
 		{
 			StopCurrentDeck(scheduledTime, releaseTimeOverride);
 			isPlaying = false;
 		}
 
+		/// <summary>Sets the master volume. The decks play at this volume times the playlist's volume.</summary>
+		/// <param name="newVolume">Linear volume, 0 to 1.</param>
 		public override void SetVolume(float newVolume)
 		{
 			volume = newVolume;
@@ -594,10 +629,13 @@ namespace CLATR
 			if (playbackDeckB != null) playbackDeckB.SetMasterVolume(newDeckVolume);
 		}
 
+		/// <inheritdoc/>
 		public override float GetVolume(){
 			return volume;
 		}
 
+		/// <summary>Sends an intensity value, applied as set by <see cref="intensityDestination"/>.</summary>
+		/// <param name="newIntensity">Intensity, 0 to 100.</param>
 		public override void SetIntensity(int newIntensity)
 		{
 			switch (intensityDestination)
@@ -605,7 +643,7 @@ namespace CLATR
 				case IntensityDestination.None:
 					return;
 				case IntensityDestination.Volume:
-					intensityVolumeModulator.SetValue(CLMath.NormalizedFloatToVolumeCurve(newIntensity * 0.01f)); //Scale intensity from 0-100 to 0.0-1.0
+					intensityVolumeModulator.SetValue(CLMath.NormalizedFloatToVolumeCurve(Mathf.Clamp01(newIntensity * 0.01f))); //Scale intensity from 0-100 to 0.0-1.0
 					return;
 				case IntensityDestination.PlaylistPosition:
 					//Map 0-100 onto entry indices 0..count-1. Clamp so intensity 100 selects the last entry rather than wrapping to the first.
@@ -634,9 +672,9 @@ namespace CLATR
 		}
 
 		/// <summary>
-		/// Are any of the audiosources associated with this MusicPlayer playing?
+		/// Whether either playback deck's AudioSource is playing. Unlike <see cref="IsPlaying"/>, this is false while a play is scheduled but not yet audible, and true while a stopped track is still releasing.
 		/// </summary>
-		/// <returns></returns>
+		/// <returns>True if either AudioSource is playing.</returns>
 		public bool AudioSourcesPlaying(){
 			if (deckAudioSources == null) return false;
 			

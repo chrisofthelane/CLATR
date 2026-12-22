@@ -10,6 +10,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="FloatTracker"/>.</summary>
 [CustomEditor(typeof(FloatTracker))]
 [CanEditMultipleObjects]
 public class FloatTrackerEditor : Editor
@@ -37,6 +38,7 @@ public class FloatTrackerEditor : Editor
 		statsVisibleProp = serializedObject.FindProperty("statsVisible");
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {
 		FloatTracker myTracker = (FloatTracker)target;      

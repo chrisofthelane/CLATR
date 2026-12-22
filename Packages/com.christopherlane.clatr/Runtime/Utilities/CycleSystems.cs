@@ -8,14 +8,24 @@ using UnityEngine;
 
 namespace CLATR
 {   
+	/// <summary>How a cycler picks the next index, for example which sample of a zone plays next.</summary>
 	public enum CycleMode
 	{
+		/// <summary>Steps through the items in order, then starts again from the first.</summary>
 		Cycle,
+		/// <summary>
+		/// Plays every item once in a random order before reshuffling. The last item of one round is never the first of the next, so no item plays twice in a row.
+		/// </summary>
 		Shuffle,
+		/// <summary>Picks a random item each time. The same item can repeat.</summary>
 		Random,
+		/// <summary>
+		/// Steps up through the items, then back down, without repeating the item at either end (0, 1, 2, 1, 0, 1, ...).
+		/// </summary>
 		UpAndDown
 	}
 
+	/// <summary>Creates the <see cref="ICycleable{T}"/> that matches a <see cref="CycleMode"/>.</summary>
 	public static class CycleModeFactory
 	{
 		/// <summary>
@@ -41,6 +51,7 @@ namespace CLATR
 		}
 	}
 
+	/// <summary>Picks a sequence of indices into a collection, following a <see cref="CycleMode"/>.</summary>
 	public interface ICycleable<T>
 	{
 		/// <summary>
@@ -60,25 +71,33 @@ namespace CLATR
         /// <returns>The value. With a count of 0, every cycler returns 0, so callers must not index an empty collection with it.</returns>
 		T GetNext();
 
+		/// <summary>Forces the value that the next <see cref="GetNext"/> call returns.</summary>
+		/// <param name="index">The index to return next, from 0 to count - 1. An out-of-range index makes the ordered cyclers restart at 0; the random and shuffle cyclers ignore it.</param>
 		void SetNextIndex(int index);
 	}
 
+	/// <summary>
+	/// Returns 0, 1, 2 ... count - 1, then starts again at 0. Used for <see cref="CycleMode.Cycle"/>.
+	/// </summary>
 	public class IntLinearCycle : ICycleable<int>
 	{
 		int numItems;
 		int currentValue;
 
+		/// <inheritdoc/>
 		public void Init(int count)
 		{
 			numItems = count;
 			currentValue = 0;
 		}
 
+		/// <inheritdoc/>
 		public void Reset()
 		{
 			currentValue = 0;
 		}
 
+		/// <inheritdoc/>
 		public int GetNext()
 		{
 			int valueToReturn = currentValue;
@@ -91,6 +110,7 @@ namespace CLATR
 			return valueToReturn;
 		}
 
+        /// <inheritdoc/>
         public void SetNextIndex(int index)
 		{
 			if (index >= 0 && numItems > index)
@@ -104,23 +124,29 @@ namespace CLATR
 		}
 	}
 
+	/// <summary>
+	/// Steps up to the last index and back down to 0, without repeating the end items (0, 1, 2, 1, 0, 1, ...). Used for <see cref="CycleMode.UpAndDown"/>.
+	/// </summary>
 	public class IntUpAndDownCycle : ICycleable<int>
 	{
 		int numItems;
 		int currentValue;
 		int increment = 1;
 
+		/// <inheritdoc/>
 		public void Init(int count)
 		{
 			numItems = count;
 			currentValue = 0;
 		}
 
+		/// <inheritdoc/>
 		public void Reset()
 		{
 			currentValue = 0;
 		}
 
+		/// <inheritdoc/>
 		public int GetNext()
 		{
 			if (numItems <= 1)
@@ -145,6 +171,7 @@ namespace CLATR
 			return valueToReturn;
 		}
 
+		/// <inheritdoc/>
 		public void SetNextIndex(int index)
 		{
 			if (index >= 0 && numItems > index)
@@ -158,6 +185,9 @@ namespace CLATR
 		}
 	}
 
+	/// <summary>
+	/// Returns a random index each time; repeats are possible. Used for <see cref="CycleMode.Random"/>.
+	/// </summary>
 	public class IntRandomCycle : ICycleable<int>
 	{
 		int numItems;
@@ -165,16 +195,19 @@ namespace CLATR
 		int manualOverrideValue;
 		bool useOverride;
 
+		/// <inheritdoc/>
 		public void Init(int count)
 		{
 			numItems = count;
 		}
 
+		/// <inheritdoc/>
 		public void Reset()
 		{
 			//nothing needed
 		}
 
+		/// <inheritdoc/>
 		public int GetNext()
 		{
 			if (useOverride)
@@ -185,6 +218,7 @@ namespace CLATR
 			return numItems > 0 ? Random.Range(0, numItems) : 0;
 		}
 
+		/// <inheritdoc/>
 		public void SetNextIndex(int index)
 		{
 			if (index >= 0 && numItems > index)
@@ -195,6 +229,9 @@ namespace CLATR
 		}
 	}
 
+	/// <summary>
+	/// Deals every index once in a shuffled order, then reshuffles, never repeating an index across the reshuffle. Used for <see cref="CycleMode.Shuffle"/>.
+	/// </summary>
 	public class IntShuffleCycle : ICycleable<int>
 	{                  
 		int numItems;
@@ -204,17 +241,20 @@ namespace CLATR
 		int manualOverrideValue;
         bool useOverride;
 
+		/// <inheritdoc/>
 		public void Init(int count)
 		{
 			numItems = count;
 			RefillContents();
 		}
 
+		/// <inheritdoc/>
 		public void Reset()
 		{
 			RefillContents();
 		}
 
+		/// <inheritdoc/>
 		public int GetNext()
 		{
 			if (useOverride)
@@ -225,6 +265,7 @@ namespace CLATR
 			return PullItem();
 		}
 
+		/// <inheritdoc/>
 		public void SetNextIndex(int index)
 		{
 			if (index >= 0 && numItems > index)

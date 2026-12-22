@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Something whose pitch can follow modulators continuously while it plays, such as a sampler or a voice pool.
+	/// </summary>
 	public interface IPitchModulationDestination
 	{
 		/// <summary>

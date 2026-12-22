@@ -27,7 +27,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Envelope segment timers, sampler stop, release, and attack delays, and music
   fades now run on unscaled (real) time, matching the DSP clock they schedule
   against. Pausing with `Time.timeScale = 0` no longer freezes a note's release
-  while its audio keeps playing.
+  while its audio keeps playing. `EnvelopeToFloatProcessing` now does the same,
+  like `EnvelopeToSamplerMods`.
+- `SingleAudioSourceSampler`, `SyncedSamplersPlayer` and `CLATRStatics` moved from
+  the global namespace into `CLATR`, like every other CLATR type. Scripts that use
+  them need `using CLATR;`. Script GUIDs are unchanged, so scenes and prefabs keep
+  their references.
+- `SimpleMusicPlayer` and `SamplerMusicPlayer` now turn intensity into volume
+  through the same curve as `MusicPlaylistPlayer`
+  (`CLMath.NormalizedFloatToVolumeCurve`) instead of linearly. Intensities 0 and
+  100 are unchanged, but the ones in between are quieter (50 plays at about 31%
+  instead of 50%).
+- `CLATREditorTools`: parameters that were ignored are gone.
+  `ShowArrayWithRemovableItems` loses `countName` (its second parameter),
+  `ShowCompactArray` loses `itemLabel`, and `PercentageSlider` and
+  `DrawerPercentageSlider` lose `roundingString`. `ShowCompactArray` now uses
+  `countName` as the size field's label.
 
 ### Removed
 
@@ -40,6 +55,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `VolumeControlVariable.Decibels`, for getting and setting the volume in dB.
+- `SimpleSampler` and `LayeredOneShotSampler` play sampler zones set to
+  OneShotOnStop when they are stopped. `SimpleSampler` has one AudioSource, so its
+  stop clip replaces the current note at the stop time. A `SimpleSampler` whose
+  single zone is set to OneShotOnStop no longer plays that zone on `Play`.
+- `SamplerZone.IsOneShotOnStart()` and `PlaysOnStop()`, and
+  `ZoneIsOneShotOnStart()` on the zone sample loaders.
 - `LerpingFloatSmoother.useUnscaledTime`, to keep smoothing while the game is
   paused.
 - `DestroyAfterPlayingSampler.maxSecondsToWaitForPlay` (default 5 s). If the
@@ -67,6 +88,8 @@ Samplers
   pending end and restart a releasing envelope.
 - A newer `Play` or `Stop` on `SimpleSampler` and `AHDSRAudioEnvelope` now cancels
   stale delayed starts, stops, and releases, which before could stop a fresh note.
+- `SimpleSampler.CancelPendingStopRequests` no longer logs a Unity warning when the
+  sampler has no clip loaded.
 - `SimplePoolSampler.PlayOnObject` passed `randomClipPosition` into the
   `worldPositionStays` parameter. Its modulators now also reach voices created
   after registration.
@@ -100,6 +123,19 @@ Samplers
   play and stop events. `DidRequestStop` is sent once, when the stop is
   requested, so listeners can schedule a release ahead of it. The pooled
   emitter's lifespan now counts from the scheduled start.
+- `AudioParticleEmitter` and `AudioParticlePooledEmitter` now apply continuous
+  pitch modulators (before, they were registered but never applied), and volume
+  modulators keep applying while particles play instead of being read once at
+  spawn. The pooled emitter passes them to its voice pool, so they apply to every
+  voice in that pool. The emitters' start delay (an override prefab setting) now
+  delays each particle; before, it had no effect. A PlayTimeInSeconds lifespan
+  counts from the delayed start.
+- Pooled particles at Emitter Position or World Position with no collection
+  object stay where they were placed; before, they were moved when re-parented
+  under the pool.
+- Parent To Other with no transform set now logs a warning (once per emitter) and
+  doesn't attach the particle to anything. Before, the pooled emitter threw an
+  exception in that case.
 
 Envelopes and modulation
 
@@ -134,6 +170,14 @@ Envelopes and modulation
   cancels that note cleanly.
 - `AudioParticleEmitter` and `AudioParticlePooledEmitter` can play override clips
   without a sampler zone, and `SetSamplerZone(null)` no longer throws.
+- `EnvelopeToFloatProcessing` remaps from 0 to the envelope's `MaxValue()`, like
+  `EnvelopeToSamplerMods`. Before, it used `Peak()`, so a ranged envelope reached
+  the output end on every note. The value written when the envelope ends is now
+  remapped too (it used to jump to the raw envelope value). With no envelope data
+  it disables itself with a warning instead of throwing.
+- `ControlEnvelope` holds `releaseEndValue` after its release, instead of jumping
+  to 0.
+- `RangedAHDSREnvelopeData.SetBaseEnvelopeData` no longer logs "no data".
 - `EnvelopeToSamplerMods` in FixedUpdate mode now uses real time, like Update mode.
 
 Music
@@ -154,6 +198,9 @@ Music
   default scheduled time of 0 as a sync point.
 - `SamplerMusicPlayer` reloads its clip before each play and recomputes volume
   on `SetVolume`.
+- `MusicTransitionsPlayer` uses the transitions asset's Clip Cycle Mode. Before, it
+  always cycled in order. The default, Cycle, behaves as before.
+- Intensity above 100 or below 0 no longer pushes music player volume outside 0–1.
 
 Utilities and triggers
 
@@ -199,6 +246,11 @@ Editor
 
 ### Changed
 
+- Sampler zones set to OneShotOnStart now play to their end when the sampler is
+  stopped. Before, they behaved like NonLooping. `SimpleSampler`,
+  `SimplePoolSampler` and `Sampler2D` leave these notes playing on `Stop`.
+  `LayeredOneShotSampler` plays everything on one AudioSource, so its `Stop` still
+  cuts them. The audio particle emitters never cut particles on `Stop`.
 - Documentation and contributor guides point to GitHub (`main` branch, Releases
   page) instead of the old Bitbucket repository.
 - `Tools/release.py` targets `main` and rejects malformed `--date` values.

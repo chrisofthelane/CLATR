@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="VelocityToSamplerMods"/>.</summary>
 [CustomEditor(typeof(VelocityToSamplerMods))]
 [CanEditMultipleObjects]
 public class VelocityToSamplerModsEditor : Editor 
@@ -31,6 +32,7 @@ public class VelocityToSamplerModsEditor : Editor
 		inputFilterProp = serializedObject.FindProperty("inputFilter");  
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {
 

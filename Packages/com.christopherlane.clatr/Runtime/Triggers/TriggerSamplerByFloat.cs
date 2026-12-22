@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Plays a sampler when a float value rises above a threshold, and (unless one-shot) stops it when the value falls back below the reset threshold.
+	/// </summary>
 	[AddComponentMenu("CLATR/Triggers/Trigger Sampler By Float")]
 	public class TriggerSamplerByFloat : MonoBehaviour
 	{
@@ -48,9 +51,12 @@ namespace CLATR
 		[Range(0.0f, 20.0f)]
 		public float resetThreshold = 3.0f;
 
+		/// <summary>How the play volume is chosen.</summary>
 		public enum VolumeMode
 		{
+			/// <summary>Plays at <see cref="fixedVolume"/>.</summary>
 			Fixed,
+			/// <summary>Plays at the float value after it is mapped through the input filter.</summary>
 			FloatScaled
 		}
         /// <summary>

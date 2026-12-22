@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="LayeredMusicAsset"/>.</summary>
 [CustomEditor(typeof(LayeredMusicAsset))]
 public class LayeredMusicAssetEditor : Editor
 {
@@ -24,6 +25,7 @@ public class LayeredMusicAssetEditor : Editor
 		sharedTransitionsProp = serializedObject.FindProperty("sharedTransitions");
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {        
         serializedObject.Update();

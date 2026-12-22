@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="SimpleMusicPlayer"/>.</summary>
 [CustomEditor(typeof(SimpleMusicPlayer))]
 public class SimpleMusicPlayerEditor : Editor
 {
@@ -36,6 +37,7 @@ public class SimpleMusicPlayerEditor : Editor
         syncClipPositionToScheduledTimeProp = serializedObject.FindProperty("syncClipPositionToScheduledTime");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
 		int startingIndent = EditorGUI.indentLevel;

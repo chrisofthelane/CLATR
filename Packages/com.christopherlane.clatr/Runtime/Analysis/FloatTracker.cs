@@ -14,16 +14,23 @@ namespace CLATR
 	[AddComponentMenu("CLATR/Analysis/Float Tracker")]
 	public class FloatTracker : FloatProcessor
 	{
+		/// <summary>When the input is added to the average.</summary>
 		public enum UpdateRate
 		{
+			/// <summary>Every frame. The last input is added again if no new one arrived.</summary>
 			Update,
+			/// <summary>Every physics step. The last input is added again if no new one arrived.</summary>
 			FixedUpdate,
+			/// <summary>Each time an input value is set.</summary>
 			OnSetValue
 		}
 
+		/// <summary>Which value the tracker outputs.</summary>
 		public enum TrackingMode
         {
+            /// <summary>The most recent input, unaveraged. Mostly useful for testing.</summary>
             MostRecentInput,
+            /// <summary>The average of the recent inputs.</summary>
             Average
         }
 

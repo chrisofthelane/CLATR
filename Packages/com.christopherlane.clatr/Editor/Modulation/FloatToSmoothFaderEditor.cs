@@ -9,6 +9,7 @@ using UnityEditor;
 using CLATR;
 
 
+/// <summary>Custom Inspector for <see cref="FloatToSmoothFader"/>.</summary>
 [CustomEditor(typeof(FloatToSmoothFader))]
 [CanEditMultipleObjects]
 public class FloatToSmoothFaderEditor : Editor
@@ -30,6 +31,7 @@ public class FloatToSmoothFaderEditor : Editor
 		inputFilterProp = serializedObject.FindProperty("inputFilter");      
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
 	{
 		FloatToSmoothFader myVelocityToSmoothScaler = (FloatToSmoothFader)target;

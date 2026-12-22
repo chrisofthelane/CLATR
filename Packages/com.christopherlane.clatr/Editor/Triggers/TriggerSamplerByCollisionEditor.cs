@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="TriggerSamplerByCollision"/>.</summary>
 [CustomEditor(typeof(TriggerSamplerByCollision))]
 [CanEditMultipleObjects]
 public class TriggerSamplerByCollisionEditor : Editor
@@ -55,6 +56,7 @@ public class TriggerSamplerByCollisionEditor : Editor
 		filterScalerProp = serializedObject.FindProperty("filterScaler");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
         serializedObject.Update();

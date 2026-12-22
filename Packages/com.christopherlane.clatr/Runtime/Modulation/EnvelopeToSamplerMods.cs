@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Shapes a sampler's volume or pitch with an AHDSR envelope. The envelope can follow the sampler's own play and stop requests, including scheduled ones, and can keep the sampler playing until its release ends.
+	/// </summary>
 	[AddComponentMenu("CLATR/Modulation/Envelope to Sampler Mods")]
 	public class EnvelopeToSamplerMods : MonoBehaviour
 	{
@@ -19,9 +22,12 @@ namespace CLATR
         [TextArea]
         private string implementationNotes;
 
+		/// <summary>Where the envelope settings come from.</summary>
 		public enum EnvelopeDataSource
 		{
+			/// <summary>An AHDSREnvelopeDataAsset, which can be shared between objects.</summary>
 			Asset,
+			/// <summary>An AHDSREnvelopeDataComponent on a GameObject.</summary>
 			Component
 		}
 		[SerializeField]
@@ -39,11 +45,17 @@ namespace CLATR
         [SerializeField]
 		private CLATRSampler sampler;
 
+        /// <summary>
+        /// If true, the envelope starts and stops with the sampler's play and stop requests. If false, call <see cref="StartEnvelope"/> and <see cref="StopEnvelope"/> yourself.
+        /// </summary>
         public bool triggerFromSampler = true;
 
+		/// <summary>What the envelope modulates.</summary>
 		public enum ModulationTarget
 		{
+			/// <summary>The sampler's pitch.</summary>
 			Pitch,
+			/// <summary>The sampler's volume.</summary>
 			Volume
 		};
 
@@ -188,6 +200,9 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Picks the envelope settings (asset or component) chosen by the data source setting. Called in Awake; calling it later does not change the envelope already in use.
+        /// </summary>
         public void AssignChosenEnvelopeSource() 
         {
             switch (envelopeDataSource) 
@@ -234,6 +249,9 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Starts the envelope from its attack. If the sampler's play is scheduled for later, the envelope waits until then. Cancels a pending start or stop.
+        /// </summary>
         public void StartEnvelope() 
         {
             // Cancel any previously scheduled stop or start, so they don't bite us after this one.
@@ -274,6 +292,10 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Uses a different release time until the next start. If the new release is longer, the sampler's stop is pushed back to fit it.
+        /// </summary>
+        /// <param name="releaseOverrideTime">Release time in seconds.</param>
         public void SetReleaseOverrideTime(float releaseOverrideTime)
         {
             if (releaseOverrideTime > envelopeProcessor.GetCurrentReleaseTime())
@@ -285,6 +307,9 @@ namespace CLATR
             envelopeProcessor.SetReleaseTimeOverride(releaseOverrideTime);
         }
 
+        /// <summary>
+        /// Starts the envelope's release, timed so that it ends when the sampler's scheduled stop happens. Cancels a start that would come after that stop.
+        /// </summary>
         public void StopEnvelope() 
         {
             // Cancel any previously scheduled stop, so it doesn't bite us after this one.
@@ -338,6 +363,9 @@ namespace CLATR
             }
         }
 
+        /// <summary>Sets the range the envelope is remapped to. Only used when remap output value is on.</summary>
+        /// <param name="start">Output value when the envelope is at 0.</param>
+        /// <param name="end">Output value when the envelope is at its maximum value.</param>
         public void SetOutputRange(float start, float end) 
         {
             outputStart = start;

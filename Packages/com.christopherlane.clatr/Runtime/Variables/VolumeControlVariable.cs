@@ -8,14 +8,16 @@ using UnityEngine;
 
 namespace CLATR
 {
+    /// <summary>
+    /// A shared volume setting stored in an asset, edited in decibels in the Inspector and read as linear gain, for example by <see cref="SharedVolumeControl"/>.
+    /// </summary>
     [CreateAssetMenu(fileName = "New Volume Control Variable", menuName = "CLATR/Variables/Volume Control Variable", order = 5)]
     [System.Serializable]
     public class VolumeControlVariable : ScriptableObjectVariable<float>
     {
+		/// <summary>Handler for <see cref="OnValueChanged"/>.</summary>
 		public delegate void ValueChanged();
-        /// <summary>
-        /// Event that is raised when the value is changed.
-        /// </summary>
+        /// <summary>Raised whenever the volume changes, from code or from the Inspector.</summary>
         public event ValueChanged OnValueChanged;
 
 		/// <summary>
@@ -23,6 +25,7 @@ namespace CLATR
 		/// </summary>
 		public const float SilenceDecibels = -80f;
 
+		/// <summary>Backing field for <see cref="Decibels"/>.</summary>
 		[SerializeField][Range(SilenceDecibels, 8f)]
 		protected float decibelVolume;
 

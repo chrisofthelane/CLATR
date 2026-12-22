@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="SmoothVolumeFader"/>.</summary>
 [CustomEditor(typeof(SmoothVolumeFader))]
 [CanEditMultipleObjects]
 public class SmootherVolumeFaderEditor : Editor
@@ -29,6 +30,7 @@ public class SmootherVolumeFaderEditor : Editor
 		floatVariableProp = serializedObject.FindProperty("floatVariable");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
         serializedObject.Update();

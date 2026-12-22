@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="IntToFloatProcessing"/>.</summary>
 [CustomEditor(typeof(IntToFloatProcessing))]
 [CanEditMultipleObjects]
 public class IntToFloatProcessingEditor : Editor 
@@ -25,6 +26,7 @@ public class IntToFloatProcessingEditor : Editor
         valueScalerProp = serializedObject.FindProperty("valueScaler");
     }
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {
 		int startingIndent = EditorGUI.indentLevel;

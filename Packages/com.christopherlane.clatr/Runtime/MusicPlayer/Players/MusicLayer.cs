@@ -8,9 +8,15 @@ using UnityEngine;
 
 namespace CLATR
 {   
+	/// <summary>
+	/// One layer of a <see cref="LayeredMusicAsset"/>: its clip, how it plays, the intensity ranges it is heard in, and its fade and transition settings.
+	/// </summary>
 	[System.Serializable]
 	public class MusicLayer
     {
+	    /// <summary>
+	    /// Creates a layer with a default intensity volume curve that rises from 0 to 1 at the middle of the range and falls back to 0.
+	    /// </summary>
 	    public MusicLayer(){
 		    intensityVolumeCurve = new AnimationCurve(new Keyframe[]
 			    {new Keyframe(0, 0f), new Keyframe(0.5f, 1f), new Keyframe(1f, 0f)});
@@ -19,18 +25,30 @@ namespace CLATR
         /// The name of the music layer. Used primarily for information only.
         /// </summary>
 		public string name;
+        /// <summary>How a layer plays.</summary>
         public enum PlaybackMode
 		{
+			/// <summary>
+			/// Loops from when the music starts, even while out of its intensity range (at zero volume), so it is always in sync. Fades in and out as the intensity changes.
+			/// </summary>
 			LoopSynced,
+			/// <summary>
+			/// Loops, starting from the beginning of the clip each time it comes into its intensity range. Stops after fading out.
+			/// </summary>
 			LoopStartFresh,
+			/// <summary>
+			/// Loops, starting from a random point in the clip each time it comes into its intensity range. Stops after fading out.
+			/// </summary>
 			LoopStartRandom,
+			/// <summary>Plays once when the music starts.</summary>
 			OneShotOnStart,
+			/// <summary>Plays once when the music stops, if the intensity is in the layer's range.</summary>
 			OneShotOnStop
 		}
         /// <summary>
 		/// <para>The play mode for this layer.</para>
 		/// <para>Loop: The audio will loop endlessly until stopped.</para>
-		/// <para>OneShotOnStart/Stop: The audio plays only once, triggered either on Play or Stop only.
+		/// <para>OneShotOnStart/Stop: The audio plays only once, triggered either on Play or Stop only.</para>
         /// </summary>
 		public PlaybackMode playMode;
 
@@ -54,9 +72,14 @@ namespace CLATR
         /// </summary>
         public AudioClip audioClip;
 
+        /// <summary>How the layer fades.</summary>
         public enum FadeStyle
         {
+	        /// <summary>
+	        /// Fades with a SmoothVolumeFader on the AudioSource, at audio rate. Smoothest, but costs more and may not suit ambisonic or other special sources.
+	        /// </summary>
 	        AudioEffect,
+	        /// <summary>Fades by modulating the sampler's volume once per frame.</summary>
 	        SamplerModulation
         }
 
@@ -122,11 +145,11 @@ namespace CLATR
         /// The transitions asset containing the data needed for playing transitions.
         /// </summary>
 		public MusicTransitionsAsset transitionsData;
-        [Range(0.0f, 1.0f)]
 
         /// <summary>
-        /// Volume offset for transitions in this layer.
+        /// Volume of this layer's transition clips, 0 to 1. A volume curve is applied.
         /// </summary>
+        [Range(0.0f, 1.0f)]
 		public float transitionsVolume = 1.0f;
         
 		[SerializeField, Range(0.0f, 1.0f)]
@@ -161,6 +184,11 @@ namespace CLATR
             return false;
         }
 		
+		/// <summary>
+		/// The volume scale for an intensity, read from <see cref="intensityVolumeCurve"/> at the intensity's position within the first range that contains it.
+		/// </summary>
+		/// <param name="intensity">The intensity to evaluate.</param>
+		/// <returns>The curve value. 1 if the layer has no intensity ranges; 0 if the intensity is in none of them.</returns>
 		public float IntensityVolumeInRange(int intensity)
 		{
 			// If no intensity ranges are set, always play.

@@ -9,8 +9,8 @@ using UnityEngine;
 namespace CLATR
 {
 	/// <summary>
-    /// Ties two FloatProcessors together, so the output of one is further processed by the input of another.
-    /// </summary>
+	/// Copies an input float to an output float once per update. As a <see cref="FloatProcessor"/>, it lets a float source be plugged in wherever a FloatReference can point at a processor.
+	/// </summary>
 	[AddComponentMenu("CLATR/Modulation/Float to Float Processor")]
 	public class FloatToFloatProcessing : FloatProcessor
     {
@@ -39,11 +39,14 @@ namespace CLATR
         /// </summary>
 		public UpdateRate updateRate;
         
+		/// <summary>Writes to the input float.</summary>
+		/// <param name="input">The input value.</param>
 		public override void SetFloatProcessorInput(float input)
 		{
 			inFloat.Value = input;
 		}
         
+		/// <inheritdoc/>
 		public override float GetFloatProcessorOutput()
 		{
 			return outFloat.Value;
@@ -65,6 +68,8 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>The current output value.</summary>
+		/// <returns>The output float value.</returns>
 		public float GetCurrentOutputValue()
         {
             return outFloat.Value;

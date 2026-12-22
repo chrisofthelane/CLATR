@@ -6,9 +6,11 @@ using UnityEditor;
 using UnityEngine;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="CLATRVersion"/>.</summary>
 [CustomEditor(typeof(CLATRVersion))]
 public class CLATRVersionEditor : Editor
 {
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
 	{
 		EditorGUILayout.LabelField("Version", CLATRVersion.Version);

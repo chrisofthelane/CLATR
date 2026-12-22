@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="LayeredMusicPlayer"/>.</summary>
 [CustomEditor(typeof(LayeredMusicPlayer))]
 public class LayeredMusicPlayerEditor : Editor
 {
@@ -42,6 +43,7 @@ public class LayeredMusicPlayerEditor : Editor
 		playOnAwakeProp = serializedObject.FindProperty("playOnAwake");
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {
         serializedObject.Update();

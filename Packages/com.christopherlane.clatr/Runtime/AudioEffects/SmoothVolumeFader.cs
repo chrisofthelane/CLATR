@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Fades the audio on this object's AudioSource smoothly, at audio rate, so volume changes have no clicks or steps. The target volume comes from a direct value, registered modulators or a float reference, and each change ramps over <see cref="smoothingTime"/>.
+	/// </summary>
 	[AddComponentMenu("CLATR/Volume/SmoothVolumeFader")]
 	public class SmoothVolumeFader : MonoBehaviour
 	{   
@@ -31,16 +34,20 @@ namespace CLATR
 		[Range(0.0f, 10.0f)]
 		public float smoothingTime = 0.01f;
 
+		/// <summary>Where the target volume comes from.</summary>
 		public enum ControlMode
 		{
+			/// <summary><see cref="directVolume"/>.</summary>
 			Direct,
+			/// <summary>The product of all registered volume modulators.</summary>
 			Modulators,
+            /// <summary><see cref="floatVariable"/>.</summary>
             FloatVariable
 		}
 
-        /// <summary>
-        /// Whether to control the fader directly, or by registered modulators.
-        /// </summary>
+		/// <summary>
+		/// Where the target volume comes from: a direct value, registered modulators or a float reference.
+		/// </summary>
 		public ControlMode controlMode;
 
         /// <summary>
@@ -49,6 +56,7 @@ namespace CLATR
 		[Range(0.0f, 1.0f)]
 		public float directVolume = 1.0f;
 
+		/// <summary>The volume source used in FloatVariable mode, as a linear gain.</summary>
 		public FloatReference floatVariable;
 
 		//Main thread: the last target requested, compared against the control signal in LateUpdate.
@@ -198,6 +206,8 @@ namespace CLATR
 			volumeModulation.AddModulator(modulator);
 		}
 
+		/// <summary>Removes a modulator added with <see cref="RegisterVolumeModulator"/>.</summary>
+		/// <param name="modulator">The modulator to remove.</param>
 		public void UnregisterVolumeModulator(FloatModulator modulator)
 		{
 			volumeModulation.RemoveModulator(modulator);

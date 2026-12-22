@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Plays a sampler when this object collides hard enough. Volume, pitch and an optional low-pass filter can be fixed or scaled by the collision speed. If a <see cref="FilterCollisionsByTag"/> is assigned, only its allowed collisions count.
+	/// </summary>
 	[AddComponentMenu("CLATR/Triggers/Trigger Sampler By Collision")]
 	[RequireComponent(typeof(Rigidbody))]
 	public class TriggerSamplerByCollision : MonoBehaviour
@@ -29,16 +32,19 @@ namespace CLATR
 		[SerializeField]
 		private FilterCollisionsByTag tagFilter;
 
+		/// <summary>How the sampler plays during a collision.</summary>
 		public enum PlayMode
 		{
+			/// <summary>Plays once when a collision starts.</summary>
 			OnEnter,
+			/// <summary>Starts when a collision starts and stops when it ends.</summary>
 			Continuous
 		}
-        /// <summary>
-		/// <para>How playback is handled during a collision.</para>
-		/// <para>OnEnter: Play a one-shot on entering a collision.</para>
-		/// <para>Continuous: Play a looping sound that starts when entering a collision and stops when existing the collision.</para>
-        /// </summary>
+		/// <summary>
+		/// <para>How the sampler plays during a collision.</para>
+		/// <para>OnEnter: plays once when a collision starts.</para>
+		/// <para>Continuous: starts when a collision starts and stops when it ends. Use a looping sound.</para>
+		/// </summary>
 		public PlayMode playMode;
 
         /// <summary>
@@ -53,9 +59,12 @@ namespace CLATR
 		[Range(0.0f, 20.0f)]
 		public float cooldownTime = 0.1f;
 
+		/// <summary>Whether a value is fixed or scaled by the collision speed.</summary>
 		public enum ScalingMode
 		{
+			/// <summary>Uses the fixed value.</summary>
 			Fixed,
+			/// <summary>Maps the collision speed through the value's scaling filter.</summary>
 			Scaled
 		}
 		[SerializeField]

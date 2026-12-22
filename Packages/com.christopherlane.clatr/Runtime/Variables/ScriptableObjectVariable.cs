@@ -8,8 +8,13 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Base class for variable assets: a value stored in a ScriptableObject, so several components and scenes can share it.
+	/// </summary>
+	/// <typeparam name="T">The value type.</typeparam>
 	public abstract class ScriptableObjectVariable <T> : ScriptableObject, IPluggableVariable<T>
 	{
+		/// <summary>The stored value.</summary>
 		public virtual T Value
         {
             get;

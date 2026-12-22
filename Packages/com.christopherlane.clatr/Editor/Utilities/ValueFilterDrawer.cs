@@ -8,10 +8,12 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Draws <see cref="ValueFilter"/> fields in the Inspector.</summary>
 [CustomPropertyDrawer(typeof(ValueFilter))]
 public class ValueFilterDrawer : PropertyDrawer 
 {   
 	
+	/// <inheritdoc/>
 	public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
 	{
 		EditorGUI.BeginProperty(position, label, property);

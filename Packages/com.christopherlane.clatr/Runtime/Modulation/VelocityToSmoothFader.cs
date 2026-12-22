@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Drives a <see cref="SmoothVolumeFader"/>'s volume from the averaged speed of a <see cref="VelocityTracker"/>, through a scaled value filter.
+	/// </summary>
 	[AddComponentMenu("CLATR/Modulation/Velocity To Smooth Fader")]
 	public class VelocityToSmoothFader : MonoBehaviour
 	{
