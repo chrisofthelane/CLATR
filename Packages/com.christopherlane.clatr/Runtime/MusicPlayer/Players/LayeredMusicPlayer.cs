@@ -9,6 +9,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Plays a <see cref="LayeredMusicAsset"/>: several music layers on synced playback channels, each faded in or out as the intensity moves into or out of its range. Layers can also be one-shots on start or stop, and can play transition clips.
+	/// </summary>
 	[AddComponentMenu("CLATR/Music/Layered Music Player")]
 	public class LayeredMusicPlayer : MusicPlayer
 	{
@@ -139,11 +142,13 @@ namespace CLATR
 			}
 		}
 
+		private GameObject playbackChannelsObject;
+
 		void BuildPlaybackChannels()
 		{
 			playbackChannels.Clear();
 
-			GameObject playbackChannelsObject = new GameObject();
+			playbackChannelsObject = new GameObject();
 			playbackChannelsObject.transform.parent = transform;
 			playbackChannelsObject.name = "Playback Channels";
 
@@ -155,18 +160,26 @@ namespace CLATR
 
 		void SetupPlaybackChannel(MusicLayerAssignment layerAssignment, GameObject parentObject)
 		{
+			if (layerAssignment == null || layerAssignment.MusicLayer == null || layerAssignment.MusicLayer.audioClip == null)
+			{
+				Debug.LogWarning("Layered Music Player: skipping a music layer with no audio clip assigned.", this);
+				return;
+			}
+
+			bool ambisonic = layerAssignment.MusicLayer.audioClip.ambisonic;
+			GameObject channelPrefab = ambisonic && playbackChannelAmbiPrefab != null ? playbackChannelAmbiPrefab : playbackChannelPrefab;
+			if (channelPrefab == null)
+			{
+				Debug.LogError("Layered Music Player: no playback channel prefab is assigned.", this);
+				return;
+			}
+
 			PlaybackChannel newChannel = parentObject.AddComponent<PlaybackChannel>();
 			newChannel.sharedTransitionPlayer = sharedTransitionsPlayer;
-			if (layerAssignment.MusicLayer.audioClip.ambisonic)
-			{
-				newChannel.Setup(Instantiate(playbackChannelAmbiPrefab, parentObject.transform), layerAssignment.MusicLayer);
-			}
-			else
-			{
-				newChannel.Setup(Instantiate(playbackChannelPrefab, parentObject.transform), layerAssignment.MusicLayer);
-			}
+			//Feature mode and fade time must be set before Setup(), which uses them to configure the initial fade time.
 			newChannel.featureMode = musicStack.featureMode;
 			newChannel.SimpleFadeTime = musicStack.simpleFadeTime;
+			newChannel.Setup(Instantiate(channelPrefab, parentObject.transform), layerAssignment.MusicLayer);
 			newChannel.RegisterVolumeModulator(volumeModulator);
 			newChannel.RegisterVolumeModulator(realtimeVolumeModulator);
 			SetVolume(volume);
@@ -184,9 +197,17 @@ namespace CLATR
 		/// <param name="musicAsset">Music asset.</param>
 		public void LoadMusic(LayeredMusicAsset musicAsset)
 		{
+			if (musicAsset == null)
+			{
+				Debug.LogWarning("Layered Music Player: LoadMusic was called with a null asset.", this);
+				return;
+			}
+
 			if (isPlaying)
 			{
-				Stop();
+				//Switching while playing cuts the looping layers. Any OneShotOnStop layers still play out (see
+				//DestroyPlaybackChannels). To fade out first, call Stop() before LoadMusic.
+				Stop(0f);
 			}
 
 			if (musicStack == musicAsset) {
@@ -194,11 +215,7 @@ namespace CLATR
 				return;
 			}
 			
-			foreach (var channel in playbackChannels)
-			{
-				Destroy(channel.gameObject);
-			}
-			playbackChannels.Clear();
+			DestroyPlaybackChannels();
 
 			musicStack = musicAsset;
 
@@ -208,11 +225,62 @@ namespace CLATR
 
 		void DestroyPlaybackChannels()
 		{
-			for (int i = playbackChannels.Count - 1; i >= 0; i--)
+			//Every PlaybackChannel component lives on the shared "Playback Channels" object, with its channel prefab as a child.
+			//Destroying that container removes all of them at once.
+			if (playbackChannelsObject != null)
 			{
-				Destroy(playbackChannels[i].gameObject);
-				playbackChannels.RemoveAt(i);
+				//A fade-out from Stop(), or a OneShotOnStop layer, may still be sounding. Keep the old channels until they
+				//go quiet, so that "Stop() then LoadMusic()" does not cut them off.
+				List<PlaybackChannel> oldChannels = new List<PlaybackChannel>(playbackChannels);
+				if (isActiveAndEnabled && AnyChannelSounding(oldChannels))
+				{
+					playbackChannelsObject.name = "Playback Channels (finishing)";
+					finishingChannelObjects.Add(playbackChannelsObject);
+					StartCoroutine(DestroyWhenSilent(playbackChannelsObject, oldChannels));
+				}
+				else
+				{
+					Destroy(playbackChannelsObject);
+				}
+				playbackChannelsObject = null;
 			}
+			playbackChannels.Clear();
+		}
+
+		//Old channel containers still finishing their sound after a LoadMusic.
+		private readonly List<GameObject> finishingChannelObjects = new List<GameObject>();
+		//Safety limit, in case a channel never reports that it has stopped.
+		private const float MaxSecondsToFinish = 30f;
+
+		IEnumerator DestroyWhenSilent(GameObject container, List<PlaybackChannel> channels)
+		{
+			float waited = 0f;
+			while (container != null && waited < MaxSecondsToFinish && AnyChannelSounding(channels))
+			{
+				yield return null;
+				waited += Time.unscaledDeltaTime;
+			}
+			finishingChannelObjects.Remove(container);
+			if (container != null) Destroy(container);
+		}
+
+		static bool AnyChannelSounding(List<PlaybackChannel> channels)
+		{
+			foreach (PlaybackChannel channel in channels)
+			{
+				if (channel != null && channel.SamplerIsPlaying()) return true;
+			}
+			return false;
+		}
+
+		void OnDisable()
+		{
+			//Deactivation stops the DestroyWhenSilent coroutines, so clean up their containers now.
+			foreach (GameObject container in finishingChannelObjects)
+			{
+				if (container != null) Destroy(container);
+			}
+			finishingChannelObjects.Clear();
 		}
 
 		/// <summary>
@@ -310,11 +378,20 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>
+		/// Sets an extra volume multiplier on every layer, for real-time changes such as ducking. Applied linearly, with no volume curve, and kept separate from <see cref="SetVolume"/>.
+		/// </summary>
+		/// <param name="newVolume">Linear volume multiplier, 0 to 1.</param>
 		public void SetRealtimeVolumeModulator(float newVolume)
 		{
 			realtimeVolumeModulator.SetValue(newVolume);
 		}
 		
+		/// <summary>
+		/// Sets the volume of every layer assigned to a volume group. A volume curve is applied, so the slider feels even.
+		/// </summary>
+		/// <param name="group">The volume group. <see cref="LetteredGroup.None"/> does nothing.</param>
+		/// <param name="newVolume">Slider volume, 0 to 1.</param>
 		public void SetGroupVolume(LetteredGroup group, float newVolume)
 		{
 			switch (group)
@@ -356,6 +433,8 @@ namespace CLATR
 			return null;
 		}
 
+		/// <summary>Whether the music is playing.</summary>
+		/// <returns>True between Play and Stop.</returns>
 		public bool IsPlaying()
 		{
 			return isPlaying;
@@ -364,6 +443,11 @@ namespace CLATR
 		#region Implementing MusicPlayer
 
 
+		/// <summary>
+		/// Start playback using an explicit fade-in time for every layer, overriding the asset's fade settings.
+		/// </summary>
+		/// <param name="fadeTime">Fade-in time in seconds.</param>
+		/// <param name="scheduledTime">DSP time to start playback.</param>
 		public void Play(float fadeTime, double scheduledTime = 0)
 		{
 			double startTime = scheduledTime > AudioSettings.dspTime ? scheduledTime : AudioSettings.dspTime;
@@ -385,9 +469,9 @@ namespace CLATR
 		}
 		
 		/// <summary>
-		/// <para>Start playback of the layered music.</para>      
-		/// <para>Even layers that won't be heard will be started (with zero volume), so that they stay in sync.</para>
+		/// Starts every layer in sync. Layers outside the current intensity range start at zero volume (or, for layers that do not need to stay synced, do not start), so they can fade in later in time with the rest.
 		/// </summary>
+		/// <param name="scheduledTime">DSP time to start at; 0 or a past time means now. Layers start 0.1 seconds after this, to give time to schedule them.</param>
 		public override void Play(double scheduledTime = 0)
 		{
 			double startTime = scheduledTime > AudioSettings.dspTime ? scheduledTime : AudioSettings.dspTime;
@@ -434,20 +518,29 @@ namespace CLATR
 		}
 
 		/// <summary>
-		/// <para>Stop the currently playing music.</para>      
-		/// <para>If any layers are set to play as One Shots On Stop, they will be triggered here.</para>
-		/// <para>In advanced mode, each layer will use its own fade out or stop delay values to determine exactly when to stop.</para>
+		/// <para>Stops every layer and triggers the layers set to play as one-shots on stop.</para>
+		/// <para>In Advanced mode each layer uses its own stop delay and fade-out time.</para>
 		/// </summary>
+		/// <param name="scheduledTime">DSP time to start stopping at; 0 means now.</param>
+		/// <param name="releaseTimeOverride">Fade-out time in seconds for every layer. 0 (the default) uses the configured fade times. To cut immediately, use <see cref="Stop(float, double)"/> with a fade time of 0.</param>
+		/// <remarks>Beware the overloads: Stop(1.0) (a double) is a scheduled DSP time, while Stop(1.0f) or Stop(1) is a fade time.</remarks>
 		public override void Stop(double scheduledTime = 0, float releaseTimeOverride = 0f)
 		{
+			//MusicPlayer uses 0 to mean "no override", while PlaybackChannel uses any value above -1 as an override.
+			float fadeOverride = releaseTimeOverride > 0f ? releaseTimeOverride : -1f;
 			foreach (PlaybackChannel channel in playbackChannels)
 			{
-				StopChannel(scheduledTime, channel, releaseTimeOverride);
+				StopChannel(scheduledTime, channel, fadeOverride);
 			}
 			isPlaying = false;
 			currentlyPlayingLayers.Clear();
 		}
 
+		/// <summary>
+		/// Stop the currently playing music using an explicit fade time for every layer (0 = immediate cut).
+		/// </summary>
+		/// <param name="fadeTime">Fade-out time in seconds, overriding the asset's fade settings.</param>
+		/// <param name="scheduledTime">DSP time at which to begin stopping.</param>
 		public void Stop(float fadeTime, double scheduledTime = 0)
 		{
 			foreach (PlaybackChannel channel in playbackChannels)
@@ -477,6 +570,8 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>Sets the master volume. A volume curve is applied, so the slider feels even.</summary>
+		/// <param name="newVolume">Slider volume, 0 to 1.</param>
 		public override void SetVolume(float newVolume)
 		{
 			//Use an exponential mapping of the volume slider.
@@ -484,15 +579,19 @@ namespace CLATR
 			volume = newVolume;
 		}
 
+		/// <inheritdoc/>
 		public override float GetVolume(){
 			return volume;
 		}
 
+		/// <summary>Sets <see cref="Intensity"/>, which fades layers in or out as needed.</summary>
+		/// <param name="newIntensity">Intensity, 0 to 100. Clamped.</param>
 		public override void SetIntensity(int newIntensity)
 		{
 			Intensity = newIntensity;
 		}
 
+		/// <summary>Stops the music, using the configured fade times.</summary>
 		public override void ResetPlayer()
         {
 			Stop();

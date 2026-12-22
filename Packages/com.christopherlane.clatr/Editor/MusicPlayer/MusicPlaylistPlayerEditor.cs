@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="MusicPlaylistPlayer"/>.</summary>
 [CustomEditor(typeof(MusicPlaylistPlayer))]
 public class MusicPlaylistPlayerEditor : Editor
 {
@@ -52,6 +53,7 @@ public class MusicPlaylistPlayerEditor : Editor
 		logPlaylistRequestsProp = serializedObject.FindProperty("logPlaylistRequests");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
         serializedObject.Update();
@@ -132,6 +134,12 @@ public class MusicPlaylistPlayerEditor : Editor
 			new GUIContent("Log Playlist Requests", tooltip: "Whether to publish playlist changes to the Debug.Log."));
 		
         EditorGUILayout.Space();
+        //Transport buttons drive the runtime player, which is only set up in Play Mode.
+        if (!Application.isPlaying)
+        {
+        	EditorGUILayout.HelpBox("Enter Play Mode to use the transport controls.", MessageType.None);
+        }
+        EditorGUI.BeginDisabledGroup(!Application.isPlaying);
         EditorGUILayout.BeginHorizontal();
 
         if (GUILayout.Button("Play"))
@@ -147,6 +155,7 @@ public class MusicPlaylistPlayerEditor : Editor
 			myPlayer.ResetPlaylist();
         }
         EditorGUILayout.EndHorizontal();
+        EditorGUI.EndDisabledGroup();
 
 		EditorGUILayout.LabelField("Currently Playing clip:" + currentEntryNameProp.stringValue);
               

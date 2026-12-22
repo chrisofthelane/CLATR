@@ -9,13 +9,18 @@ using UnityEngine;
 namespace CLATR
 {
 
+	/// <summary>Where to look for a component, relative to a starting object.</summary>
 	public enum CLATRSearchDirection
 	{
+		/// <summary>On the object itself.</summary>
 		Home,
+		/// <summary>On the object or its children (GetComponentInChildren).</summary>
 		Children,
+		/// <summary>On the object or its parents (GetComponentInParent).</summary>
 		Parent,
 	}
 
+	/// <summary>Helpers for finding components nearby in the hierarchy.</summary>
 	public static class CLATRRuntimeTools
 	{
 		//Helper functions to clearly communicate search parameters for finding classes.
@@ -65,19 +70,32 @@ namespace CLATR
 			return new CLATRSearchDirection[] { CLATRSearchDirection.Parent };
 		}
 
-        /// <summary>
-        /// An alternative to GetComponent, this provides options for searching nearby objects for a match as well.
-        /// </summary>
-        /// <returns>The nearby instance of class.</returns>
-        /// <param name="callingComponent">The component that is looking for a class.</param>
-        /// <param name="requestedInstance">If a known and valid instance is passed in, it is simply assigned.</param>
-		/// <param name="searchDirections">Search directions : The order to search nearby objects for a match.</param>
-        /// <typeparam name="T">The 1st type parameter.</typeparam>
+		/// <summary>
+		/// <para>Null check that also catches Unity's "fake null" objects.</para>
+		/// <para>For a generic T that is not constrained to UnityEngine.Object, == compares references only. In the Editor,
+		/// GetComponent can return a placeholder object for a missing component that is not reference-null, which would
+		/// end a search early and hand back an unusable object.</para>
+		/// </summary>
+		private static bool IsNull<T>(T instance) where T : class
+		{
+			if (instance == null) return true;
+			UnityEngine.Object unityObject = instance as UnityEngine.Object;
+			return !ReferenceEquals(unityObject, null) && unityObject == null;
+		}
+
+		/// <summary>
+		/// Finds a component near the calling component. If a valid instance is passed in, it is returned without searching. Logs a warning if nothing is found.
+		/// </summary>
+		/// <param name="callingComponent">The component doing the search. The search starts on its GameObject.</param>
+		/// <param name="requestedInstance">An instance already assigned, for example from the Inspector. Returned as-is if it is not null.</param>
+		/// <param name="searchDirections">The places to search, in order. Defaults to Home, then Children, then Parent.</param>
+		/// <typeparam name="T">The component or interface type to find.</typeparam>
+		/// <returns>The instance found, or null.</returns>
 		public static T FindNearbyInstanceOfClass<T>(Component callingComponent, T requestedInstance = null, CLATRSearchDirection[] searchDirections = null) where T : class
 		{
 			T bestInstance = requestedInstance;
 
-			if (bestInstance == null)
+			if (IsNull(bestInstance))
 			{
 				//Use default search directions (home, children, parent) if none provided
 				if (searchDirections == null)
@@ -102,23 +120,23 @@ namespace CLATR
 							break;
 					}
 
-					if (bestInstance != null) { break; }
+					if (!IsNull(bestInstance)) { break; }
 				}
 			}
-			if (bestInstance == null) Debug.LogWarning("No instance of type " + typeof(T).ToString() + " found to assign! From: " + callingComponent.name);
+			if (IsNull(bestInstance)) Debug.LogWarning("No instance of type " + typeof(T).ToString() + " found to assign! From: " + callingComponent.name);
             
+			if (IsNull(bestInstance)) return null;
 			return bestInstance;
 		}
 
-        /// <summary>
-		/// <para>An alternative to GetComponent, this provides options for searching nearby objects for a match as well.</para>
-		/// <para>This version allows passing in a game object to search for the class on.</para>
+		/// <summary>
+		/// Finds a component near a given GameObject, or near the calling component if no GameObject is given. Logs a warning if nothing is found.
 		/// </summary>
-        /// <returns>The nearby instance of the requested class.</returns>
-		/// <param name="callingComponent">The component that is looking for a class.</param>
-        /// <param name="objectHoldingClass">A Game Object that might have the class instantiated on it.</param>
-		/// <param name="searchDirections">Search directions : The order to search nearby objects for a match.</param>
-        /// <typeparam name="T">The 1st type parameter.</typeparam>
+		/// <param name="callingComponent">The component doing the search. Used as the start when objectHoldingClass is null, and named in the warning.</param>
+		/// <param name="objectHoldingClass">The GameObject to start the search on. Can be null.</param>
+		/// <param name="searchDirections">The places to search, in order. Defaults to Home, then Children, then Parent.</param>
+		/// <typeparam name="T">The component or interface type to find.</typeparam>
+		/// <returns>The instance found, or null.</returns>
 		public static T FindNearbyInstanceOfClass<T>(Component callingComponent, GameObject objectHoldingClass, CLATRSearchDirection[] searchDirections = null) where T : class
 		{
 
@@ -149,21 +167,20 @@ namespace CLATR
 						break;
 				}
 
-				if (bestInstance != null) { break; }
+				if (!IsNull(bestInstance)) { break; }
 			}
 
-			if (bestInstance == null) Debug.LogWarning("No instance of type " + typeof(T).ToString() + " found to assign! From: " + callingComponent.name);
+			if (IsNull(bestInstance)) Debug.LogWarning("No instance of type " + typeof(T).ToString() + " found to assign! From: " + callingComponent.name);
 
+			if (IsNull(bestInstance)) return null;
 			return bestInstance;
 		}
 
-        /// <summary>
-		/// <para>An alternative to GetComponent, this provides options for searching a specific object for a requested component.</para>
-        /// </summary>
-        /// <returns>The nearby instance of class on object.</returns>
-		/// <param name="objectHoldingClass">A Game Object that might have the class instantiated on it.</param>
-		/// <param name="searchDirections">Search directions : The order to search nearby objects for a match.</param>
-        /// <typeparam name="T">The 1st type parameter.</typeparam>
+		/// <summary>Finds a component near a GameObject. Logs a warning if nothing is found.</summary>
+		/// <param name="objectHoldingClass">The GameObject to start the search on. If null, returns null without a warning.</param>
+		/// <param name="searchDirections">The places to search, in order. Defaults to Home, then Children, then Parent.</param>
+		/// <typeparam name="T">The component or interface type to find.</typeparam>
+		/// <returns>The instance found, or null.</returns>
 		public static T FindNearbyInstanceOfClassOnObject<T>(GameObject objectHoldingClass, CLATRSearchDirection[] searchDirections = null) where T : class
 		{
 			//Abort if there is no object passed in
@@ -197,11 +214,12 @@ namespace CLATR
 						break;
 				}
 
-				if (bestInstance != null) { break; }
+				if (!IsNull(bestInstance)) { break; }
 			}
 
-			if (bestInstance == null) Debug.LogWarning("No instance of type " + typeof(T).ToString() + " found to assign! From: " + objectHoldingClass.name);
+			if (IsNull(bestInstance)) Debug.LogWarning("No instance of type " + typeof(T).ToString() + " found to assign! From: " + objectHoldingClass.name);
 
+			if (IsNull(bestInstance)) return null;
 			return bestInstance;
 		}
 	}

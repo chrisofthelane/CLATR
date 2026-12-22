@@ -9,6 +9,9 @@ using UnityEngine;
 
 namespace CLATR
 { 
+	/// <summary>
+	/// Plays one music layer for a <see cref="LayeredMusicPlayer"/>: drives the layer's sampler, its fades and its transition clips. Created and managed by the player.
+	/// </summary>
 	[System.Serializable]
 	public class PlaybackChannel : MonoBehaviour
 	{
@@ -46,7 +49,13 @@ namespace CLATR
 		private FloatModulator audioEffectFadeModulator;
 		private FloatModulator layerVolumeModulator = new FloatModulator();
 
+		/// <summary>
+		/// The transitions player this channel uses: its own, the shared one, or none, depending on the layer's transition source. Set up by <see cref="Setup"/>.
+		/// </summary>
 		public MusicTransitionsPlayer transitionsPlayer;
+		/// <summary>
+		/// The player's shared transitions player. Must be set before <see cref="Setup"/> for layers that use shared transitions.
+		/// </summary>
 		public MusicTransitionsPlayer sharedTransitionPlayer;
 
 		private SmoothVolumeFader audioEffectFader;
@@ -55,7 +64,8 @@ namespace CLATR
 		private CLATRSampler sampler;
 
 		private bool useSamplerModFader;
-		private Coroutine scheduledFadeOutCoroutine;
+		//Only one delayed fade target can be pending at a time: a newer fade request always replaces an older one.
+		private Coroutine pendingFadeCoroutine;
 		private Coroutine scheduledPostFadeStopCoroutine;
         /// <summary>
         /// Setup the playback channel using the input channel prefab and music layer.
@@ -87,6 +97,8 @@ namespace CLATR
 				case MusicLayer.FadeStyle.SamplerModulation:
 					useSamplerModFader = true;
 					samplerFader = channelObject.AddComponent<LerpingFloatSmoother>();
+					//Music keeps playing in real time, so fades must too (e.g. while the game is paused with timeScale = 0).
+					samplerFader.useUnscaledTime = true;
 					samplerFader.homeValue = 0f;
 					samplerFader.SetTarget(0f);
 					samplerFaderModulator = new FloatModulator();
@@ -120,8 +132,12 @@ namespace CLATR
             }       
 		}
 
+        /// <summary>
+        /// Whether the channel's sampler is producing sound. Unlike <see cref="isPlaying"/>, this stays true while a layer plays at zero volume to stay in sync, and while it fades out.
+        /// </summary>
+        /// <returns>True if the sampler is playing.</returns>
         public bool SamplerIsPlaying(){
-	        return sampler.IsPlaying();
+	        return sampler != null && sampler.IsPlaying();
         }
         
         private void LateUpdate(){
@@ -132,27 +148,43 @@ namespace CLATR
 
         void SetupTransitionsPlayer()
 		{
-			//initially, find a transitions player if one is already in a child of the object.
-			transitionsPlayer = GetComponentInChildren<MusicTransitionsPlayer>();
+			//Look for a transitions player inside this channel's own prefab instance.
+			//Several PlaybackChannel components can share one parent object, so searching from this component
+			//(rather than from channelObject) would find another channel's transitions player.
+			MusicTransitionsPlayer channelTransitionsPlayer = channelObject.GetComponentInChildren<MusicTransitionsPlayer>();
 
-			if (transitionsPlayer != null)
+			switch (musicLayer.transitionSource)
 			{
-				switch (musicLayer.transitionSource)
-                {
-                    case TransitionSource.None:
-                        //No player is needed. Destroy the existing one.
-                        Destroy(transitionsPlayer.gameObject);
-                        break;
-                    case TransitionSource.Shared:
-                        //The original player is not needed, then reference the shared one.
-                        Destroy(transitionsPlayer.gameObject);
-                        transitionsPlayer = sharedTransitionPlayer;
-                        break;
-                    case TransitionSource.LayerSpecific:
-                        transitionsPlayer.SetTransitionData(musicLayer.transitionsData);
-                        break;
-                }	
+				case TransitionSource.None:
+					//No player is needed. Destroy the channel's own one, if any.
+					DestroyChannelTransitionsPlayer(channelTransitionsPlayer);
+					transitionsPlayer = null;
+					break;
+				case TransitionSource.Shared:
+					//The channel's own player is not needed; reference the shared one instead.
+					DestroyChannelTransitionsPlayer(channelTransitionsPlayer);
+					transitionsPlayer = sharedTransitionPlayer;
+					break;
+				case TransitionSource.LayerSpecific:
+					transitionsPlayer = channelTransitionsPlayer;
+					if (transitionsPlayer != null)
+					{
+						transitionsPlayer.SetTransitionData(musicLayer.transitionsData);
+					}
+					else
+					{
+						Debug.LogWarning("Music layer '" + musicLayer.name + "' uses layer-specific transitions, but its channel prefab has no MusicTransitionsPlayer.", channelObject);
+					}
+					break;
 			}
+		}
+
+        private void DestroyChannelTransitionsPlayer(MusicTransitionsPlayer player)
+		{
+			if (player == null) return;
+			//Never destroy the channel object itself; only a dedicated child object (or just the component).
+			if (player.gameObject == channelObject) Destroy(player);
+			else Destroy(player.gameObject);
 		}
 
         /// <summary>
@@ -166,17 +198,21 @@ namespace CLATR
 		}
 
         /// <summary>
-        /// <para>Begin playback of the audio on this channel.</para>
-        /// <para>Some sounds can begin playing, but with zero volume, to keep multiple channels in sync.</para>
-        /// <para>Will also trigger Start transitions, if appropriate.</para>
+        /// <para>Starts the layer's sampler. A layer can start at zero volume, to stay in sync with the others until it fades in.</para>
+        /// <para>In Advanced mode, also applies the layer's start delay and triggers its start transition.</para>
         /// </summary>
-        /// <param name="triggeringVolume">The volume to play the layer at. Even a zero value will still begin playback (for syncronization)</param>
-        /// <param name="startTime">Start time used to syncronize playback sample-accurately. Typically, passing in AudioSettings.dspTime is common.</param>
-        /// <param name="fadeTimeOverride">Optional override for fade-in time.</param>
+        /// <param name="triggeringVolume">Above 0, the layer fades in and counts as playing; 0 starts it silently. Also scales the start transition volume.</param>
+        /// <param name="startTime">DSP time to start at. A time in the past is passed on to the sampler, so a synced layer can start partway in.</param>
+        /// <param name="fadeTimeOverride">Fade-in time in seconds; -1 uses the configured fade time.</param>
+        /// <param name="randomClipPosition">If true, the sampler starts from a random point in the clip.</param>
         public void Play(float triggeringVolume, double startTime, float fadeTimeOverride = -1f, bool randomClipPosition = false)
 		{
 			//It is possible you want to start playing a sound to be in sync, but not hear it. Incoming volume will be 0 so isPlaying should be false.
 			isPlaying = triggeringVolume > 0;
+
+			//A new Play supersedes any post-fade stop still pending from an earlier FadeDown.
+			CancelPostFadeStop();
+
 
 			var playVolume = musicLayer.GetVolume();
 			float scheduledDelay = startTime > AudioSettings.dspTime ? (float)(startTime - AudioSettings.dspTime) : 0.0f;
@@ -185,12 +221,12 @@ namespace CLATR
 				case FeatureMode.Simple:
 					sampler.Play(volumeScale: playVolume, scheduledTime: startTime, randomClipPosition: randomClipPosition);
 					SetFadeTime(fadeTimeOverride > -1f ? fadeTimeOverride : simpleFadeTime);
-					StartCoroutine(WaitToSendFadeValue(isPlaying ? 1.0f : 0.0f, scheduledDelay));
+					ScheduleFadeValue(isPlaying ? 1.0f : 0.0f, scheduledDelay);
 					break;
 				case FeatureMode.Advanced:
 					sampler.Play(volumeScale: playVolume, scheduledTime: startTime + musicLayer.startDelay, randomClipPosition: randomClipPosition);
 					SetFadeTime(fadeTimeOverride > -1f ? fadeTimeOverride : musicLayer.startFadeTime);
-					StartCoroutine(WaitToSendFadeValue(isPlaying ? 1.0f : 0.0f, musicLayer.startDelay + scheduledDelay));
+					ScheduleFadeValue(isPlaying ? 1.0f : 0.0f, musicLayer.startDelay + scheduledDelay);
 					if (isPlaying && transitionsPlayer) 
 					{
 						transitionsPlayer.PlayStartTransition(triggeringVolume * musicLayer.GetVolume() * CLMath.ApplyPowerCurveToRange(musicLayer.transitionsVolume, 0.0f, 1.0f, 1.7f), startTime);  
@@ -200,29 +236,30 @@ namespace CLATR
 		}
 
         /// <summary>
-        /// <para>Stop playback on this channel.</para>
-        /// <para>Accounts for fade time, and can trigger Stop transitions.</para>
+        /// Fades out and stops the layer. In Advanced mode, also applies the layer's stop delay and triggers its stop transition.
         /// </summary>
-        /// <param name="transitionVolume">Transition volume.</param>
-        /// <param name="scheduledTime">DSP Time when this stop command should be executed on the Sampler.</param>
-        /// <param name="fadeTimeOverride">Optional override for fade-out time</param>
+        /// <param name="transitionVolume">Volume for the stop transition clip.</param>
+        /// <param name="scheduledTime">DSP time to start stopping at; 0 means now.</param>
+        /// <param name="fadeTimeOverride">Fade-out time in seconds; -1 uses the configured fade time and 0 cuts immediately.</param>
         public void Stop(float transitionVolume, double scheduledTime = 0, float fadeTimeOverride = -1f)
 		{
 			float scheduledDelay = scheduledTime > AudioSettings.dspTime ? (float)(scheduledTime - AudioSettings.dspTime) : 0.0f;
 			float fadeTime;
+			//The sampler stop scheduled below replaces any earlier post-fade stop.
+			CancelPostFadeStop();
 			switch(featureMode)
             {
                 case FeatureMode.Simple:
 	                fadeTime = fadeTimeOverride > -1 ? fadeTimeOverride : simpleFadeTime;
 	                sampler.Stop(AudioSettings.dspTime + scheduledDelay + fadeTime);
 	                SetFadeTime(fadeTime);
-	                scheduledFadeOutCoroutine = StartCoroutine(WaitToSendFadeValue(0.0f, scheduledDelay));
+	                ScheduleFadeValue(0.0f, scheduledDelay);
                     break;
                 case FeatureMode.Advanced:
 	                fadeTime = fadeTimeOverride > -1 ? fadeTimeOverride : musicLayer.stopFadeTime;
 	                sampler.Stop(AudioSettings.dspTime + musicLayer.stopDelay + fadeTime + scheduledDelay);
 	                SetFadeTime(fadeTime);
-					scheduledFadeOutCoroutine = StartCoroutine(WaitToSendFadeValue(0.0f, musicLayer.stopDelay + scheduledDelay));
+					ScheduleFadeValue(0.0f, musicLayer.stopDelay + scheduledDelay);
 					if (isPlaying && transitionsPlayer) 
                     {
 						transitionsPlayer.PlayStopTransition(transitionVolume * musicLayer.GetVolume() * CLMath.ApplyPowerCurveToRange(musicLayer.transitionsVolume, 0.0f, 1.0f, 1.7f));    
@@ -232,12 +269,23 @@ namespace CLATR
 			isPlaying = false;
 		}
 
+        /// <summary>
+        /// Cancels a scheduled sampler stop, a pending delayed fade and a pending stop after a fade-down.
+        /// </summary>
         public void CancelPendingStopRequests(){
 			sampler.CancelPendingStopRequests();
-			if (scheduledFadeOutCoroutine != null) {
-				StopCoroutine(scheduledFadeOutCoroutine);
-				scheduledFadeOutCoroutine = null;
+			CancelPendingFade();
+			CancelPostFadeStop();
+        }
+
+        private void CancelPendingFade(){
+			if (pendingFadeCoroutine != null) {
+				StopCoroutine(pendingFadeCoroutine);
+				pendingFadeCoroutine = null;
 			}
+        }
+
+        private void CancelPostFadeStop(){
 			if (scheduledPostFadeStopCoroutine != null) {
 				StopCoroutine(scheduledPostFadeStopCoroutine);
 				scheduledPostFadeStopCoroutine = null;
@@ -254,15 +302,18 @@ namespace CLATR
         {
 			isPlaying = true;
 
+			//Fading up must cancel a pending (delayed) fade-down or post-fade stop, or the layer ends up silent while marked as playing.
+			CancelPostFadeStop();
+
 			switch(featureMode)
             {
                 case FeatureMode.Simple:
                     SetFadeTime(simpleFadeTime);
-					SetFadeValue(1.0f);
+					ScheduleFadeValue(1.0f, 0f);
                     break;
                 case FeatureMode.Advanced:
 					SetFadeTime(musicLayer.fadeUpTime);
-					StartCoroutine(WaitToSendFadeValue(1.0f, musicLayer.fadeUpDelay));
+					ScheduleFadeValue(1.0f, musicLayer.fadeUpDelay);
 					if (transitionsPlayer)
 					{
 						transitionsPlayer.PlayFadeUpTransition(triggeringVolume * musicLayer.GetVolume() * CLMath.ApplyPowerCurveToRange(musicLayer.transitionsVolume, 0.0f, 1.0f, 1.7f));	
@@ -272,24 +323,25 @@ namespace CLATR
         }
 
 		/// <summary>
-        /// <para>Fades down an already playing track.</para>
-        /// <para>Also triggers a FadeDown Transition clip if appropriate.</para>
-        /// </summary>
-        /// <param name="triggeringVolume">The volume used for any fade transitions that accompany this fade down.</param>
-        
+		/// Fades down a playing layer. In Advanced mode, also applies the layer's fade-down delay and triggers its fade-down transition.
+		/// </summary>
+		/// <param name="triggeringVolume">Volume for the fade-down transition clip.</param>
+		/// <param name="stopAfterFade">If true, the sampler stops once the fade has finished. If false, it keeps playing silently so it stays in sync.</param>
 		public void FadeDown(float triggeringVolume = 1.0f, bool stopAfterFade = false){
 			switch(featureMode)
             {
                 case FeatureMode.Simple:
                     SetFadeTime(simpleFadeTime);
-					SetFadeValue(0.0f);
+					ScheduleFadeValue(0.0f, 0f);
+                    CancelPostFadeStop();
                     if (stopAfterFade) {
 	                    scheduledPostFadeStopCoroutine = StartCoroutine(WaitToStopSampler(simpleFadeTime));
                     }
                     break;
                 case FeatureMode.Advanced:
 					SetFadeTime(musicLayer.fadeDownTime);
-					scheduledFadeOutCoroutine = StartCoroutine(WaitToSendFadeValue(0.0f, musicLayer.fadeDownDelay));
+					ScheduleFadeValue(0.0f, musicLayer.fadeDownDelay);
+					CancelPostFadeStop();
 					if (stopAfterFade) {
 						scheduledPostFadeStopCoroutine = StartCoroutine(WaitToStopSampler(musicLayer.fadeDownTime + musicLayer.fadeDownDelay));
 					}
@@ -327,17 +379,32 @@ namespace CLATR
 	        }
         }
 
+		/// <summary>
+        /// Sends a fade target now, or after a delay. Replaces any fade target that is still waiting to be sent.
+        /// </summary>
+        void ScheduleFadeValue(float targetVolume, float waitTime)
+        {
+	        CancelPendingFade();
+	        if (waitTime <= 0f)
+	        {
+		        SetFadeValue(targetVolume);
+		        return;
+	        }
+	        pendingFadeCoroutine = StartCoroutine(WaitToSendFadeValue(targetVolume, waitTime));
+        }
+
+		//Delays use unscaled time: they line up with DSP-scheduled sampler starts/stops, which ignore Time.timeScale.
 		IEnumerator WaitToSendFadeValue(float targetVolume, float waitTime)
         {
-	        if (waitTime > 0) yield return new WaitForSeconds(waitTime);
+	        if (waitTime > 0) yield return new WaitForSecondsRealtime(waitTime);
 
+	        pendingFadeCoroutine = null;
 			SetFadeValue(targetVolume);
-			scheduledFadeOutCoroutine = null;
         }
 
 		IEnumerator WaitToStopSampler(float waitTime)
 		{
-			if (waitTime > 0) yield return new WaitForSeconds(waitTime);
+			if (waitTime > 0) yield return new WaitForSecondsRealtime(waitTime);
 			sampler.Stop();
 			scheduledPostFadeStopCoroutine = null;
 		}
@@ -354,6 +421,8 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>Sets the volume scale from the layer's intensity volume curve.</summary>
+		/// <param name="newVolumeScale">Linear volume multiplier, 0 to 1.</param>
 		public void UpdateIntensityVolumeScaling(float newVolumeScale){
 			intensityVolumeCurveModulator.SetValue(newVolumeScale);
 		}

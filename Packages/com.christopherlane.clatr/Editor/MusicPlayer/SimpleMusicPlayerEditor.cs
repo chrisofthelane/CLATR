@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="SimpleMusicPlayer"/>.</summary>
 [CustomEditor(typeof(SimpleMusicPlayer))]
 public class SimpleMusicPlayerEditor : Editor
 {
@@ -36,6 +37,7 @@ public class SimpleMusicPlayerEditor : Editor
         syncClipPositionToScheduledTimeProp = serializedObject.FindProperty("syncClipPositionToScheduledTime");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
 		int startingIndent = EditorGUI.indentLevel;
@@ -88,6 +90,12 @@ public class SimpleMusicPlayerEditor : Editor
 		EditorGUI.indentLevel--;
 
         EditorGUILayout.Space();
+        //Transport buttons drive the runtime player, which is only set up in Play Mode.
+        if (!Application.isPlaying)
+        {
+        	EditorGUILayout.HelpBox("Enter Play Mode to use the transport controls.", MessageType.None);
+        }
+        EditorGUI.BeginDisabledGroup(!Application.isPlaying);
         EditorGUILayout.BeginHorizontal();
 
         if (GUILayout.Button("Play"))
@@ -100,6 +108,7 @@ public class SimpleMusicPlayerEditor : Editor
         }
 
         EditorGUILayout.EndHorizontal();
+        EditorGUI.EndDisabledGroup();
          
         EditorGUI.indentLevel--;
         

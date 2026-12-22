@@ -8,18 +8,28 @@ using UnityEngine;
 
 namespace CLATR
 {   
-	/// <summary>
-    /// A collection of Sampler Zones assigned across an X axis.
+    /// <summary>
+    /// A set of sampler zones, each assigned to a range of one value (such as intensity). The sampler plays the zones whose range contains the current value.
     /// </summary>
 	[CreateAssetMenu(fileName = "New Sampler ZoneMap", menuName = "CLATR/Sampler/Sampler Zone Map", order = 2)]
 	[System.Serializable]
     public class SamplerZoneMap : ScriptableObject
     {
+		/// <summary>The zones on the map, each with the range of values it plays in.</summary>
 		public List<SamplerZoneAssignment> zoneAssignments;
+		/// <summary>Inspector setting: whether the zone details are expanded.</summary>
 		public bool showZoneDetails;
 
+		/// <summary>
+		/// Splits a range evenly between the zones, in list order, so each zone covers its own part. The last zone takes any remainder.
+		/// </summary>
+		/// <param name="start">The start of the range.</param>
+		/// <param name="end">The end of the range.</param>
 		public void DistributeAcrossRange(int start = 0, int end = 100)
 		{
+			//Nothing to distribute (and avoids dividing by zero) for an empty map.
+			if (zoneAssignments == null || zoneAssignments.Count == 0) return;
+
 			int currentX = start;
 			int distributionInterval = (end - start) / zoneAssignments.Count;
 

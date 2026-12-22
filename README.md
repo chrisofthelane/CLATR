@@ -1,15 +1,13 @@
-# CLATR — CL Audio Tools for Unity
+# CLATR — Chris Lane Audio Tool Repo
 
 A script library of audio tools for Unity: samplers, envelopes, modulation, DSP,
 music playback, analysis, and audio triggers.
 
 - **Current version:** 2.0.0
-- **Developed against:** Unity 6 (6000.5.7f1)
+- **Requires:** Unity 6000.3 or later
+- **Developed against:** Unity 6 (6000.3.31f1)
 - **Namespace:** `CLATR`
-- **Quick guide:** [`Documentation/`](Documentation/)
-
-> This README is a starting point — the usage section below is a stub to fill in
-> before publishing.
+- **User guide:** [`Documentation/Guide.md`](Documentation/Guide.md)
 
 ## Modules
 
@@ -38,7 +36,7 @@ Editor tooling (custom inspectors and property drawers) lives alongside in `Edit
 In Unity, open **Window → Package Manager → + → Install package from git URL…** and enter:
 
 ```
-https://bitbucket.org/chrisofthelane/clatr.git?path=Packages/com.christopherlane.clatr
+https://github.com/chrisofthelane/CLATR.git?path=Packages/com.christopherlane.clatr
 ```
 
 To pin a specific release, append a tag (for example `#v2.0.0`). You can also add the
@@ -47,7 +45,7 @@ same URL directly to your project's `Packages/manifest.json` under `dependencies
 ### Manual install
 
 If you would rather not use the Package Manager, download the latest
-`CLATR_AudioTools.unitypackage` from this repository's **Downloads** section and
+`CLATR_AudioTools.unitypackage` from this repository's **Releases** page and
 import it with **Assets → Import Package → Custom Package…**. It installs to
 `Assets/CLATR/`.
 
@@ -64,7 +62,42 @@ reference to `CLATR.Runtime`.
 
 ## Usage
 
-_TODO: minimal getting-started example._
+### A sound in three steps
+
+1. Add an `AudioSource` and **Add Component → CLATR → Samplers → Simple Sampler**
+   to a GameObject.
+2. Set the sampler's **Clip Source** to **AudioClip** and assign a clip.
+3. Call it from a script:
+
+```csharp
+using CLATR;
+using UnityEngine;
+
+public class Door : MonoBehaviour
+{
+    [SerializeField] CLATRSampler creak;
+
+    public void Open()  => creak.Play();
+    public void Close() => creak.Stop();
+}
+```
+
+### Going further
+
+- **Variation:** set Random Volume, Random Pitch and Reverse Chance on the sampler,
+  or assign a **Sampler Zone** asset to pick from several clips.
+- **Overlapping one-shots:** use **Simple Pool Sampler** with a **Voice Pool** and
+  `Prefabs/SimpleSamplerVoice.prefab`.
+- **Shape and release:** add an **AHDSR Audio Envelope** next to the `AudioSource`
+  and assign it as the sampler's Volume Envelope.
+- **No code:** add a trigger such as **Trigger Sampler By Collision** or
+  **Trigger Sampler By Velocity**, which call `Play`/`Stop` for you.
+- **Music:** **Layered Music Player** for intensity-driven stems, **Music Playlist
+  Player** for gapless track sequences.
+
+The [user guide](Documentation/Guide.md) covers every component, scripting
+examples, and the timing rules (DSP-scheduled playback, unscaled time, audio-thread
+processing).
 
 ## Contributing
 
@@ -80,7 +113,7 @@ The only requirement is attribution: the copyright notice and license text must 
 included with copies or substantial portions of the software. In practice, keeping
 the header comment at the top of the source files satisfies this.
 
-"CLATR" and "CL Audio Tools" are names of this project. The MIT license covers the
+"CLATR" (Chris Lane Audio Tool Repo) and "CL Audio Tools" are names of this project. The MIT license covers the
 code, not the project name — see [Trademark](#trademark).
 
 ### Third-party content

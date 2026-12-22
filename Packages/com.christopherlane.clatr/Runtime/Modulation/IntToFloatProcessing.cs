@@ -9,8 +9,8 @@ using UnityEngine;
 namespace CLATR
 {
 	/// <summary>
-    /// Ties two FloatProcessors together, so the output of one is further processed by the input of another.
-    /// </summary>
+	/// Converts an int to a float once per update, through a scaled value filter. Values that the filter blocks leave the output unchanged.
+	/// </summary>
 	[AddComponentMenu("CLATR/Modulation/Int to Float Processing")]   
 	public class IntToFloatProcessing : MonoBehaviour
     {
@@ -22,15 +22,11 @@ namespace CLATR
         [TextArea]
         private string implementationNotes;
 
-		/// <summary>
-        /// The in float source.
-        /// </summary>
+		/// <summary>The int to read.</summary>
 		[SerializeField]
 		private IntReference inInt;
               
-        /// <summary>
-        /// The out float source.
-        /// </summary>
+		/// <summary>The float to write.</summary>
 		[SerializeField]
 		private FloatReference outFloat;
 
@@ -67,6 +63,8 @@ namespace CLATR
 			}
 		}
 
+        /// <summary>The current output value.</summary>
+        /// <returns>The output float value.</returns>
         public float GetCurrentOutputValue()
 		{
 			return outFloat.Value;

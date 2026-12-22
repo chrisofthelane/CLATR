@@ -8,8 +8,14 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// The audio-rate engine behind <see cref="AHDSRAudioEnvelope"/>: applies an attack-hold-decay-sustain-release gain to audio buffers, sample by sample. The owner times the segments and calls the MoveTo methods; the processor ramps the level within each one.
+	/// </summary>
 	public class AHDSREnvelopeProcessor
     {
+		/// <summary>Creates a processor for the given settings. Call <see cref="Init"/> before use.</summary>
+		/// <param name="envelopeDataToUse">The envelope settings to read.</param>
+		/// <param name="interpolationStyleToUse">How to ramp during attack, decay and release.</param>
 		public AHDSREnvelopeProcessor(IAHDSREnvelopeData envelopeDataToUse, EnvelopeInterpolationStyle interpolationStyleToUse)
 		{
 			envelopeData = envelopeDataToUse;
@@ -85,6 +91,11 @@ namespace CLATR
             UpdateEnvelopeSegments();
         }
 
+		/// <summary>
+		/// Applies the envelope gain to an interleaved audio buffer in place, advancing the current ramp. Call from OnAudioFilterRead.
+		/// </summary>
+		/// <param name="data">Interleaved samples to scale.</param>
+		/// <param name="channels">Number of interleaved channels in the buffer.</param>
 		public void ProcessAudio(float[] data, int channels)
         {
             switch (state)
@@ -131,11 +142,16 @@ namespace CLATR
 			sustainScaleAmount = peakAmount * sustainAmount;
         }
 
+        /// <summary>
+        /// <para>Overrides the release time until the next RefreshSettings() (which happens on every envelope start).</para>
+        /// <para>If the envelope is already releasing, the release restarts from its current level with the new timing.
+        /// The caller is responsible for restarting any state timer to match.</para>
+        /// </summary>
         public void SetReleaseTimeOverride(float overrideReleaseTime)
         {
             releaseTime = overrideReleaseTime;
             releaseSamples = (int)(releaseTime * AudioSettings.outputSampleRate);
-            envelopeData.DirtySettings();
+
 
             //If we're already in a release phase, restart it with the new timing.
             if (state == AHDSREnvelopeState.Release)
@@ -264,9 +280,9 @@ namespace CLATR
         }
 
         /// <summary>
-        /// Moves to attack.
+        /// Enters the attack segment, ramping from the current level to the peak. The processor does not move on by itself; the owner times each segment and calls the next MoveTo method.
         /// </summary>
-        /// <returns>The time in seconds of the attack segment of the envelope.</returns>
+        /// <returns>The attack time in seconds, or 0 if there is no attack.</returns>
         public float MoveToAttack()
         {    
 			state = AHDSREnvelopeState.Attack;
@@ -303,12 +319,16 @@ namespace CLATR
                         break;
                 }
 	            
-	            timestampOfSegmentStart = Time.time;
+	            timestampOfSegmentStart = Time.unscaledTime;
 
 				return attackTime;            
             }
         }
 
+        /// <summary>
+        /// Enters the hold segment at the peak level. The processor does not move on by itself; the owner times each segment and calls the next MoveTo method.
+        /// </summary>
+        /// <returns>The hold time in seconds, or 0 if there is no hold.</returns>
         public float MoveToHold()
 		{
 			state = AHDSREnvelopeState.Hold;
@@ -321,12 +341,16 @@ namespace CLATR
             else
             {
 				currentScaleTarget = peakAmount;
-				timestampOfSegmentStart = Time.time;
+				timestampOfSegmentStart = Time.unscaledTime;
 
 				return holdTime;
             }
 		}
 
+        /// <summary>
+        /// Enters the decay segment, ramping from the peak to the sustain level. The processor does not move on by itself; the owner times each segment and calls the next MoveTo method.
+        /// </summary>
+        /// <returns>The decay time in seconds, or 0 if there is no decay (no decay time, or sustain equals the peak).</returns>
         public float MoveToDecay()
         {
 			state = AHDSREnvelopeState.Decay;
@@ -363,19 +387,21 @@ namespace CLATR
                         break;
                 }
                 
-				timestampOfSegmentStart = Time.time;
+				timestampOfSegmentStart = Time.unscaledTime;
 
 				return decayTime;
             }
         }
 
+        /// <summary>Enters the sustain segment and jumps to the sustain level.</summary>
+        /// <returns>True if the sustain level is above zero; false if the envelope should go straight on to release.</returns>
         public bool MoveToSustain()
         {    
 			state = AHDSREnvelopeState.Sustain;
 
             currentScaleAmount = sustainScaleAmount;
             currentScaleTarget = sustainScaleAmount;
-			timestampOfSegmentStart = Time.time;
+			timestampOfSegmentStart = Time.unscaledTime;
 			SetSegmentCurve(null);
 
             if (sustainScaleAmount > 0.0f)
@@ -388,6 +414,10 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Enters the release segment, ramping from the current level to silence. The processor does not move on by itself; the owner times each segment and calls the next MoveTo method.
+        /// </summary>
+        /// <returns>The release time in seconds, or 0 if there is no release.</returns>
         public float MoveToRelease()
         {    
 			state = AHDSREnvelopeState.Release;
@@ -423,12 +453,13 @@ namespace CLATR
                         break;
                 }
                 
-				timestampOfSegmentStart = Time.time;
+				timestampOfSegmentStart = Time.unscaledTime;
 
 				return releaseTime;
             }
         }
 
+        /// <summary>Turns the envelope off: silent, with the level reset to zero.</summary>
         public void MoveToOff()
         {         
             state = AHDSREnvelopeState.Off;
@@ -436,6 +467,9 @@ namespace CLATR
 			ResetCurrentValues();
         }
 
+        /// <summary>
+        /// Drops the current level to zero without changing the state. Used before a retriggered attack so it starts from silence.
+        /// </summary>
         public void ResetCurrentValues()
 		{
 			currentScaleAmount = 0.0f;
@@ -443,9 +477,11 @@ namespace CLATR
             segmentProgress = 0;
             currentCurveValue = 0;
             SetSegmentCurve(null);
-            timestampOfSegmentStart = Time.time;
+            timestampOfSegmentStart = Time.unscaledTime;
 		}
 
+		/// <summary>The segment the processor is in.</summary>
+		/// <returns>The current state.</returns>
 		public AHDSREnvelopeState GetState()
 		{
 			return state;
@@ -462,9 +498,27 @@ namespace CLATR
 			return releaseTime;
 		}
 
+        /// <summary>
+        /// Attack + hold + decay time, as this processor resolved them at the last refresh.
+        /// </summary>
+        public float GetAttackHoldDecayTime()
+        {
+            return attackTime + holdTime + decayTime;
+        }
+
+        /// <summary>
+        /// The sustain level this processor resolved at the last refresh (0-1, before peak scaling).
+        /// </summary>
+        public float GetSustainAmount()
+        {
+            return sustainAmount;
+        }
+
+		/// <summary>Time left in the current segment, measured on unscaled time since the segment began.</summary>
+		/// <returns>Seconds left in the attack, hold, decay or release segment; -1 while sustaining; 0 when off.</returns>
 		public float RemainingSegmentTime()
         {
-            float elapsedSegmentTime = Time.time - timestampOfSegmentStart;
+            float elapsedSegmentTime = Time.unscaledTime - timestampOfSegmentStart;
             switch (state)
             {
                 case AHDSREnvelopeState.Attack:
@@ -484,6 +538,11 @@ namespace CLATR
             }
         }
 		
+		/// <summary>
+		/// Reads the current segment's custom curve (a precomputed lookup table) at a point in the segment. Segments without a curve return the last value read.
+		/// </summary>
+		/// <param name="progress">Position in the segment, 0 to 1.</param>
+		/// <returns>The curve value.</returns>
 		public float GetSegmentCurveValue(float progress)
 		{
 			//We only update the curve value if we have an active one, otherwise we use the last retrieved value.

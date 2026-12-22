@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="SamplerMusicPlayer"/>.</summary>
 [CustomEditor(typeof(SamplerMusicPlayer))]
 public class SamplerMusicPlayerEditor : Editor
 {
@@ -34,6 +35,7 @@ public class SamplerMusicPlayerEditor : Editor
         playOnAwakeProp = serializedObject.FindProperty("playOnAwake");      
 	}
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
 		int startingIndent = EditorGUI.indentLevel;
@@ -89,6 +91,12 @@ public class SamplerMusicPlayerEditor : Editor
 		EditorGUI.indentLevel--;
 
         EditorGUILayout.Space();
+        //Transport buttons drive the runtime player, which is only set up in Play Mode.
+        if (!Application.isPlaying)
+        {
+        	EditorGUILayout.HelpBox("Enter Play Mode to use the transport controls.", MessageType.None);
+        }
+        EditorGUI.BeginDisabledGroup(!Application.isPlaying);
         EditorGUILayout.BeginHorizontal();
 
         if (GUILayout.Button("Play"))
@@ -101,6 +109,7 @@ public class SamplerMusicPlayerEditor : Editor
         }
 
         EditorGUILayout.EndHorizontal();
+        EditorGUI.EndDisabledGroup();
          
         EditorGUI.indentLevel--;
         

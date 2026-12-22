@@ -9,6 +9,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Sets the pitch of one or more destinations (such as samplers) to musical intervals, stepping to the next interval of an <see cref="IntervalSet"/> each time a triggering sampler is about to play.
+	/// </summary>
 	[AddComponentMenu("CLATR/Modulation/Musical Pitch Modulator")]
 	public class MusicalPitchModulator : MonoBehaviour
 	{
@@ -25,7 +28,7 @@ namespace CLATR
 		private List<CLATRSampler> triggeringSamplers;
 
 		[SerializeField]
-        [Tooltip("GameObjects with ICLATRModulation interface.")]
+        [Tooltip("GameObjects whose pitch is modulated, such as samplers. Each needs a component that accepts pitch modulators.")]
 		private List<GameObject> pitchDestinations;
         
 		[SerializeField]
@@ -40,18 +43,23 @@ namespace CLATR
 		[Range(-24, 24)]
 		public int localTransposeOffset;
               
+        /// <summary>Where the intervals come from.</summary>
         public enum IntervalSetSource
 		{
+			/// <summary>This component's own interval set and cycle mode.</summary>
 			local,
+            /// <summary>A <see cref="SharedIntervalSet"/>, so several components step through one set together.</summary>
             shared
 		}
 		[SerializeField]
 		private IntervalSetSource intervalSetSource;
 
+		/// <summary>The shared interval set used with IntervalSetSource.shared.</summary>
 		public SharedIntervalSet sharedIntervalSet;
 
 		[SerializeField]
 		private IntervalSet localIntervalSet;
+		/// <summary>The interval set used with IntervalSetSource.local. Setting it restarts the cycle.</summary>
 		public IntervalSet LocalIntervalSet
         {
             get { return localIntervalSet; }
@@ -97,6 +105,7 @@ namespace CLATR
    
 			foreach (var sampler in triggeringSamplers)
 			{
+				if (sampler == null || sampler.samplerEventDispatcher == null) continue;
 				sampler.samplerEventDispatcher.OnSamplerWillRequestPlay += TriggerNextPitchModulation;
 			}
    
@@ -104,21 +113,20 @@ namespace CLATR
 		}
 
 		/// <summary>
-		/// Reinitializes the intervals and cyclers.
+		/// Restarts the cycle through the local interval set. Call after changing the set's contents or the cycle mode.
 		/// </summary>
-		/// <remarks>Should be run after changing scales or interval settings.</remarks>
 		public void ReInitLocalIntervals()
 		{
 			intervalCycler = CycleModeFactory.CreateIntCycle(cycleMode);
-            intervalCycler.Init(localIntervalSet.Intervals.Count);
+			//The local set may legitimately be empty or unassigned (for example when using a shared interval set).
+            intervalCycler.Init(localIntervalSet != null && localIntervalSet.Intervals != null ? localIntervalSet.Intervals.Count : 0);
 		}
 
 
 
         /// <summary>
-		/// <para>Updates to the next pitch modulation.</para>      
-		/// <para>Call this method when you want the next pitch change. Typically, this would be right before a sampler plays a note."</para>
-		/// </summary>
+        /// Steps to the next interval (plus the set's transposition and <see cref="localTransposeOffset"/>) and sends its pitch to the destinations. Triggering samplers call this just before they play; call it yourself to change pitch at other times.
+        /// </summary>
         public void TriggerNextPitchModulation()
 		{            
 			int nextInterval = 0;
@@ -126,9 +134,11 @@ namespace CLATR
 			switch(intervalSetSource)
 			{
 				case IntervalSetSource.local:
-					if (localIntervalSet != null)
+					if (localIntervalSet != null && localIntervalSet.Intervals != null && localIntervalSet.Intervals.Count > 0)
 					{
-						nextInterval = localIntervalSet.Intervals[intervalCycler.GetNext()];	
+						if (intervalCycler == null) ReInitLocalIntervals();
+						//Include the set's own transposition, matching SharedIntervalSet and MusicalSamplerTrigger.
+						nextInterval = localIntervalSet.Intervals[intervalCycler.GetNext()] + localIntervalSet.Transposition;
 					}               
 					break;
 				case IntervalSetSource.shared:
@@ -148,11 +158,13 @@ namespace CLATR
 		{
 			foreach (CLATRSampler sampler in triggeringSamplers)
             {
+				if (sampler == null || sampler.samplerEventDispatcher == null) continue;
 				sampler.samplerEventDispatcher.OnSamplerWillRequestPlay -= TriggerNextPitchModulation;
             }
 
 			foreach (GameObject destination in pitchDestinations)
             {
+				if (destination == null) continue;
 				if (samplerModulationType == SamplerModulationType.Event)
                 {
 					IEventPitchModulationDestination pitchDestination = destination.GetComponent<IEventPitchModulationDestination>();
@@ -172,6 +184,8 @@ namespace CLATR
             }
 		}
 
+		/// <summary>Adds a sampler whose play requests step to the next interval.</summary>
+		/// <param name="sampler">The sampler to listen to.</param>
 		public void AddTriggeringSampler(CLATRSampler sampler)
         {
             if (!triggeringSamplers.Contains(sampler))
@@ -181,6 +195,10 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Stops listening to a sampler added with <see cref="AddTriggeringSampler"/> or in the Inspector.
+        /// </summary>
+        /// <param name="sampler">The sampler to stop listening to.</param>
         public void RemoveTriggeringSampler(CLATRSampler sampler)
         {
             if (triggeringSamplers.Remove(sampler))
@@ -189,6 +207,10 @@ namespace CLATR
             }         
         }
 
+		/// <summary>
+		/// Adds a GameObject whose pitch is modulated. It needs a component that accepts pitch modulators of the configured type (event or continuous).
+		/// </summary>
+		/// <param name="destination">The GameObject to modulate.</param>
 		public void AddPitchDestination(GameObject destination)
 		{
 			if (!pitchDestinations.Contains(destination))
@@ -214,6 +236,10 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>
+		/// Stops modulating a destination added with <see cref="AddPitchDestination"/> or in the Inspector.
+		/// </summary>
+		/// <param name="destination">The GameObject to stop modulating.</param>
 		public void RemovePitchDestination(GameObject destination)
         {
             if (pitchDestinations.Remove(destination))

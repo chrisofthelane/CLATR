@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Sets an AudioHighPassFilter's cutoff from a float value each frame, mapping the input filter's range onto the output frequency range. With the input filter set to Bypass, the value is used directly as the cutoff in Hz.
+	/// </summary>
 	[AddComponentMenu("CLATR/Modulation/Float to HighPass Filter Mod")]
 	public class FloatToHPFilterMod : MonoBehaviour
 	{
@@ -40,10 +43,8 @@ namespace CLATR
 		[SerializeField]
 		private ValueFilter inputFilter = new ValueFilter();
 
-		private void Awake()
-		{
-			inputFilter.filterStyle = ValueFilter.FilterStyle.Clamp;
-		}
+		//Note: the input filter's style is whatever is chosen in the Inspector (Clamp by default).
+		//It used to be forced to Clamp in Awake, which silently overrode the Inspector setting.
 		void Start()
 		{
 			filter = CLATRRuntimeTools.FindNearbyInstanceOfClass<AudioHighPassFilter>(this, filter);
@@ -51,6 +52,8 @@ namespace CLATR
 
 		void Update()
 		{
+			if (filter == null) return;
+
 			float newInput = floatInput.Value;
 			if (inputFilter.ProcessInput(ref newInput))
 			{

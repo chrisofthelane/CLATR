@@ -14,6 +14,8 @@ namespace CLATR
 	public class SimpleZoneSampleLoader
 	{
 		private SamplerZoneAssignment zoneAssignment;
+		/// <summary>The zone assignment this loader was created for.</summary>
+		/// <returns>The zone assignment.</returns>
 		public SamplerZoneAssignment ZoneAssignment()
 		{
 			return zoneAssignment;
@@ -21,10 +23,8 @@ namespace CLATR
 
 		ICycleable<int> sampleCycler;
         
-        /// <summary>
-        /// Initializes a new instance of the <see cref="T:CLATR.ZoneSampleLoader"/> class, with the required zone assignment.
-        /// </summary>
-        /// <param name="zoneAssignmentToSetup">Zone assignment to setup.</param>
+		/// <summary>Creates a loader for one zone assignment, set up with the zone's sample selection mode.</summary>
+		/// <param name="zoneAssignmentToSetup">The zone assignment to load samples from.</param>
 		public SimpleZoneSampleLoader(SamplerZoneAssignment zoneAssignmentToSetup)
 		{
 			zoneAssignment = zoneAssignmentToSetup;
@@ -59,19 +59,36 @@ namespace CLATR
 			return zoneAssignment.zone.zonePitch;
         }
 
+		/// <summary>Whether the zone's play mode is Looping.</summary>
+		/// <returns>True if the zone loops.</returns>
 		public bool GetZoneLooping()
         {
 			return zoneAssignment.zone.playMode == SamplerZone.PlaybackMode.Looping;
         }
 
+		/// <summary>
+		/// Whether the zone plays when the sampler plays. True for every play mode except OneShotOnStop.
+		/// </summary>
+		/// <returns>True if the zone plays on Play.</returns>
 		public bool ZonePlaysOnPlay()
 		{
 			return !(zoneAssignment.zone.playMode == SamplerZone.PlaybackMode.OneShotOnStop);
 		}
 
+		/// <summary>Whether the zone plays when the sampler stops (play mode OneShotOnStop).</summary>
+		/// <returns>True if the zone plays on Stop.</returns>
 		public bool ZonePlaysOnStop()
         {
             return (zoneAssignment.zone.playMode == SamplerZone.PlaybackMode.OneShotOnStop);
         }
+
+		/// <summary>
+		/// Whether the zone's play mode is OneShotOnStart, so its notes play to their end even if the sampler is stopped.
+		/// </summary>
+		/// <returns>True if a stop leaves the zone's notes playing.</returns>
+		public bool ZoneIsOneShotOnStart()
+		{
+			return zoneAssignment.zone.IsOneShotOnStart();
+		}
 	}
 }

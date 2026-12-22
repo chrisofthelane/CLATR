@@ -10,6 +10,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="LerpingFloatSmoother"/>.</summary>
 [CustomEditor(typeof(LerpingFloatSmoother))]
 [CanEditMultipleObjects]
 public class LerpingFloatSmootherEditor : Editor
@@ -24,6 +25,7 @@ public class LerpingFloatSmootherEditor : Editor
     SerializedProperty returnToHomeValueProp;
 	SerializedProperty returnToHomeSpeedInSecondsProp;
     SerializedProperty inputFilterProp;
+    SerializedProperty useUnscaledTimeProp;
 
     void OnEnable()
     {
@@ -37,8 +39,10 @@ public class LerpingFloatSmootherEditor : Editor
         returnToHomeValueProp = serializedObject.FindProperty("returnToHomeValue");
 		returnToHomeSpeedInSecondsProp = serializedObject.FindProperty("returnToHomeSpeedInSeconds");
         inputFilterProp = serializedObject.FindProperty("inputFilter");
+        useUnscaledTimeProp = serializedObject.FindProperty("useUnscaledTime");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
 		int startingIndent = EditorGUI.indentLevel;      
@@ -59,6 +63,9 @@ public class LerpingFloatSmootherEditor : Editor
 
         EditorGUILayout.PropertyField(updateRateProp, new GUIContent("Update Rate",
                                                                           "How often to register data into the smoother."));
+
+		EditorGUILayout.PropertyField(useUnscaledTimeProp, new GUIContent("Use Unscaled Time",
+                                                                     "Keep smoothing while Time.timeScale is 0 (e.g. paused). Useful when the value drives audio."));
 
 		EditorGUILayout.PropertyField(lerpModeProp, new GUIContent("Lerp Mode",
 		                                                             "Whether to lerp via fixed time in seconds, or frame-dependent dampening.."));

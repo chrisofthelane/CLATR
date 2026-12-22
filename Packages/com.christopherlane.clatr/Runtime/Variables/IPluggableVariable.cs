@@ -8,8 +8,13 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Something that holds a value which can be read and written, such as a variable asset or a processor component.
+	/// </summary>
+	/// <typeparam name="T">The value type.</typeparam>
 	public interface IPluggableVariable<T>
 	{
+		/// <summary>The value.</summary>
 		T Value
 		{
 			get;

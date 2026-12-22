@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// An asset holding AHDSR envelope settings. Several envelopes can share one asset; editing it changes all of them.
+	/// </summary>
 	[CreateAssetMenu(fileName = "New AHDSR Envelope Data", menuName = "CLATR/Envelopes/AHDSR Envelope Data", order = 2)]
 	public class AHDSREnvelopeDataAsset: ScriptableObject, IAHDSREnvelopeData
 	{
@@ -24,80 +27,91 @@ namespace CLATR
         /// </summary>
         public AHDSREnvelopeData envelopeData;
 
+		/// <inheritdoc/>
 		public virtual float Peak()
         {
             return envelopeData.Peak;
         }
 
+        /// <inheritdoc/>
         public virtual float Attack()
         {
             return envelopeData.Attack;
         }
 
+        /// <inheritdoc/>
         public virtual float Decay()
         {
             return envelopeData.Decay;
         }
 
+        /// <inheritdoc/>
         public virtual float Hold()
         {
             return envelopeData.Hold;
         }
 
+        /// <inheritdoc/>
         public virtual float Sustain()
         {
             return envelopeData.Sustain;
         }
 
+        /// <inheritdoc/>
         public virtual float Release()
         {
             return envelopeData.Release;
         }
 
+        /// <inheritdoc/>
         public virtual float MaxValue()
 		{
 			return envelopeData.Peak;
 		}
 
+        /// <inheritdoc/>
         public AnimationCurve AttackCurve()
         {
             return envelopeData.AttackCurve;
         }
 
+        /// <inheritdoc/>
         public AnimationCurve DecayCurve()
         {
             return envelopeData.DecayCurve;
         }
 
+        /// <inheritdoc/>
         public AnimationCurve ReleaseCurve()
         {
             return envelopeData.ReleaseCurve;
         }
 
-        /// <summary>
-        /// <para>Does nothing for simple cases like this base class. </para>      
-        /// <para>Some envelopes may change over time, or use this function to re-roll random values.</para>
-        /// </summary>
+        /// <inheritdoc/>
         public virtual void UpdateValues()
         {
             //Does nothing for simple cases
         }
 
+        /// <inheritdoc/>
         public virtual bool SettingsDirtied()
         {
             return envelopeData.SettingsDirty();
         }
 
+        /// <inheritdoc/>
         public virtual AHDSREnvelopeData.EnvelopeStartMode StartMode()
         {
             return envelopeData.startMode;
         }
 
+        /// <inheritdoc/>
         public virtual void UndirtySettings()
         {
             envelopeData.SetSettingsDirty(false);
         }
 
+        /// <inheritdoc/>
         public virtual void DirtySettings()
         {
             envelopeData.SetSettingsDirty(true);

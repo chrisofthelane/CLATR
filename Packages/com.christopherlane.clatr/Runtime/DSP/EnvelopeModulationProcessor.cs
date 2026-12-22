@@ -9,8 +9,14 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// A control-rate AHDSR envelope that produces a value instead of shaping audio, for modulating other parameters (see <see cref="EnvelopeToSamplerMods"/> and <see cref="EnvelopeToFloatProcessing"/>). Unlike the audio envelope, it advances itself: call <see cref="UpdateValue"/> regularly with the time that has passed.
+	/// </summary>
 	public class AHDSREnvelopeModulationProcessor
     {
+		/// <summary>Creates a processor for the given settings. Call <see cref="Init"/> before use.</summary>
+		/// <param name="envelopeDataToUse">The envelope settings to read.</param>
+		/// <param name="interpolationStyleToUse">How to ramp during attack, decay and release.</param>
 		public AHDSREnvelopeModulationProcessor(IAHDSREnvelopeData envelopeDataToUse, EnvelopeInterpolationStyle interpolationStyleToUse)
 		{
             envelopeData = envelopeDataToUse;
@@ -44,11 +50,18 @@ namespace CLATR
         bool envelopeValueWasChanged;
 
         AHDSREnvelopeState state;
-		float timestampOfSegmentStart;
+		//Time spent in the current segment, accumulated from the deltas passed to UpdateValue, so it runs on whatever
+		//clock the caller uses (scaled or unscaled).
+		float elapsedSegmentTime;
 
+        /// <summary>Signature of <see cref="OnEnvelopeFinished"/>.</summary>
         public delegate void EnvelopeFinished();
+        /// <summary>Raised when the envelope reaches Off at the end of its release.</summary>
         public event EnvelopeFinished OnEnvelopeFinished;
 
+        /// <summary>
+        /// Reads the settings and resets the envelope to Off with a value of 0. The next <see cref="UpdateValue"/> reports that 0.
+        /// </summary>
         public void Init()
 		{
 			state = AHDSREnvelopeState.Off;
@@ -58,11 +71,17 @@ namespace CLATR
             envelopeValueWasChanged = true;
 		}
 
+        /// <summary>
+        /// Switches to different envelope settings. They are read at the next <see cref="Start"/> or <see cref="Init"/>.
+        /// </summary>
+        /// <param name="envelopeDataToUse">The new settings.</param>
         public void SetEnvelope(IAHDSREnvelopeData envelopeDataToUse)
         {
             envelopeData = envelopeDataToUse;
         }
 
+        /// <summary>Changes how the envelope ramps. Takes effect from the next update.</summary>
+        /// <param name="interpolationStyleToUse">The new ramp style.</param>
         public void SetInterpolationStyle(EnvelopeInterpolationStyle interpolationStyleToUse)
         {
             interpolationStyle = interpolationStyleToUse;
@@ -80,15 +99,17 @@ namespace CLATR
             sustainScaleAmount = peakAmount * sustainAmount;
         }
 
+        /// <summary>
+        /// Starts the envelope. Re-reads the settings (clearing any release override), then follows the settings' start mode: Catch attacks from the current value, Legato attacks only if off or releasing, Retrigger restarts from 0.
+        /// </summary>
         public void Start()
         {
             envelopeData.UpdateValues();
 
-            if (envelopeData.SettingsDirtied())
-            {
-                UpdateEnvelopeSegments();
-                envelopeData.UndirtySettings();
-            }
+            //Always re-read the settings. The "dirty" flag lives on the (possibly shared) data asset, so when
+            //several envelopes share one asset, only the first to start would see it. Re-reading is cheap,
+            //and it also clears any per-note release override.
+            UpdateEnvelopeSegments();
             
             switch (envelopeData.StartMode())
             {
@@ -117,6 +138,7 @@ namespace CLATR
             }
         }
 
+        /// <summary>Moves the envelope into its release, from its current value.</summary>
         public void Stop()
         {
             currentSegmentTime = 0;
@@ -124,6 +146,10 @@ namespace CLATR
             MoveToRelease();
         }
 
+		/// <summary>Advances the envelope and writes its value if it changed.</summary>
+		/// <param name="value">Receives the envelope value when it has changed; left alone otherwise.</param>
+		/// <param name="timeSinceLastUpdate">Seconds since the previous call, on whatever clock the caller uses.</param>
+		/// <returns>True if <paramref name="value"/> was updated.</returns>
 		public bool UpdateValue(ref float value, float timeSinceLastUpdate)
         {
             if (state == AHDSREnvelopeState.Off) 
@@ -140,6 +166,8 @@ namespace CLATR
                     return false;
                 }
             }
+
+            elapsedSegmentTime += timeSinceLastUpdate;
 
             if (EnvelopeStateIsTimed()) 
             {
@@ -264,7 +292,7 @@ namespace CLATR
                 currentSegmentTargetOffset = currentSegmentScaleStart;
                 totalSegmentTime = attackTime;
                 currentSegmentProgress = currentSegmentTime / totalSegmentTime;
-                timestampOfSegmentStart = Time.time;
+                elapsedSegmentTime = 0f;
             }
             else
             {
@@ -291,7 +319,7 @@ namespace CLATR
                 totalSegmentTime = holdTime;
                 currentSegmentProgress = currentSegmentTime / totalSegmentTime;
                 envelopeValueWasChanged = true;
-				timestampOfSegmentStart = Time.time;
+				elapsedSegmentTime = 0f;
 
             } else
             {
@@ -323,7 +351,7 @@ namespace CLATR
                 totalSegmentTime = decayTime;
                 currentSegmentProgress = currentSegmentTime / totalSegmentTime;
                 envelopeValueWasChanged = true;
-				timestampOfSegmentStart = Time.time;
+				elapsedSegmentTime = 0f;
 
             } 
             else
@@ -343,7 +371,7 @@ namespace CLATR
                 currentSegmentTime = -1f;
                 totalSegmentTime = -1f;
                 envelopeValueWasChanged = true;
-				timestampOfSegmentStart = Time.time;
+				elapsedSegmentTime = 0f;
             } else
             {
 				GoToNextState();
@@ -371,7 +399,7 @@ namespace CLATR
                 currentSegmentValueRange = Mathf.Abs(currentSegmentScaleTarget - currentSegmentScaleStart);
                 totalSegmentTime = releaseTime;
                 currentSegmentProgress = currentSegmentTime / totalSegmentTime;
-				timestampOfSegmentStart = Time.time;
+				elapsedSegmentTime = 0f;
             }
             else
             {
@@ -386,17 +414,20 @@ namespace CLATR
             currentScaleAmount = 0f;
             currentSegmentTime = 0f;
             envelopeValueWasChanged = true;
-			timestampOfSegmentStart = Time.time;
+			elapsedSegmentTime = 0f;
             if (OnEnvelopeFinished != null) 
             {
                 OnEnvelopeFinished();
             }
         }
 
+        /// <summary>
+        /// Uses a different release time until the next <see cref="Start"/>. If the envelope is already releasing, the release restarts from its current value with the new time.
+        /// </summary>
+        /// <param name="overrideReleaseTime">The release time in seconds.</param>
         public void SetReleaseTimeOverride(float overrideReleaseTime)
         {
             releaseTime = overrideReleaseTime;
-            envelopeData.DirtySettings();
 
             //If we're already in a release phase, restart it with the new timing.
             if (state == AHDSREnvelopeState.Release)
@@ -405,6 +436,8 @@ namespace CLATR
             }
         }
 
+        /// <summary>The segment the envelope is in.</summary>
+        /// <returns>The current state.</returns>
         public AHDSREnvelopeState GetState()
 		{
 			return state;
@@ -418,19 +451,24 @@ namespace CLATR
                 || state == AHDSREnvelopeState.Release);
         }
 
+        /// <summary>The release time the envelope will use, including any override.</summary>
+        /// <returns>The release time in seconds.</returns>
         public float GetCurrentReleaseTime() 
         {
             return releaseTime;
         }
         
+        /// <summary>The current envelope value.</summary>
+        /// <returns>The value, from 0 up to the peak.</returns>
         public float GetCurrentValue()
 		{
 			return currentScaleAmount;
 		}
 
+		/// <summary>Time left in the current segment, on the clock passed to <see cref="UpdateValue"/>.</summary>
+		/// <returns>Seconds left in the attack, hold, decay or release segment; -1 while sustaining; 0 when off.</returns>
 		public float RemainingSegmentTime()
         {
-            float elapsedSegmentTime = Time.time - timestampOfSegmentStart;         
 
 			switch (state)
             {
@@ -451,6 +489,9 @@ namespace CLATR
             }
         }
         
+        /// <summary>Reads the current segment's custom curve at a point in the segment.</summary>
+        /// <param name="progress">Position in the segment, 0 to 1.</param>
+        /// <returns>The curve value, or -1 in a segment without a curve (hold, sustain, off).</returns>
         public float GetSegmentCurveValue(float progress)
         {
             switch (state)

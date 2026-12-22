@@ -8,9 +8,13 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Chooses entries from a <see cref="MusicPlaylistAsset"/>, following the playlist's cycle mode, either across the whole playlist or among the entries with one scenario tag. Used by <see cref="MusicPlaylistPlayer"/>.
+	/// </summary>
 	public class MusicPlaylistLoader
 	{
 		private MusicPlaylistAsset playlist;
+		/// <summary>The playlist entries are chosen from.</summary>
 		public MusicPlaylistAsset Playlist { get { return playlist; }}
 		      
 		ICycleable<int> playlistEntryCycler;
@@ -20,21 +24,26 @@ namespace CLATR
 		ICycleable<int> selectedTagEntryCycler;
 		MusicScenarioTag currentlySelectedTag = MusicScenarioTag.None;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="T:CLATR.MusicPlaylistLoader"/> class, with the required playlist.
-        /// </summary>
-		/// <param name="playlistToSetup">Playlistto setup.</param>
+		/// <summary>Creates a loader for a playlist.</summary>
+		/// <param name="playlistToSetup">The playlist to load. Can be null.</param>
 		public MusicPlaylistLoader(MusicPlaylistAsset playlistToSetup)
 		{
 			InitPlaylistLoader(playlistToSetup);
 		}
 
+		/// <summary>Switches to a playlist and restarts its entry and tag cyclers.</summary>
+		/// <param name="playlistToInit">The playlist to load. Can be null.</param>
 		public void InitPlaylistLoader(MusicPlaylistAsset playlistToInit)
 		{
 			playlist = playlistToInit;
-			playlistEntryCycler = CycleModeFactory.CreateIntCycle(playlist.playlistCycleMode);
-			playlistEntryCycler.Init(playlist.playlistEntries.Count);
+			playlistEntryCycler = CycleModeFactory.CreateIntCycle(playlist != null ? playlist.playlistCycleMode : CycleMode.Cycle);
+			playlistEntryCycler.Init(EntryCount());
 			RebuildSelectedTagEntries();
+		}
+
+		private int EntryCount()
+		{
+			return playlist == null || playlist.playlistEntries == null ? 0 : playlist.playlistEntries.Count;
 		}
 
         /// <summary>
@@ -43,6 +52,7 @@ namespace CLATR
 		/// <returns>The next playlist entry to play</returns>
 		public MusicPlaylistEntry GetNextPlaylistEntry()
 		{
+			if (EntryCount() == 0) return null;
 			currentPlaylistIndex = playlistEntryCycler.GetNext();
 			return playlist.playlistEntries[currentPlaylistIndex];
 		}
@@ -50,6 +60,12 @@ namespace CLATR
 		private void RebuildSelectedTagEntries()
 		{
 			selectedTagEntries.Clear();
+			if (EntryCount() == 0)
+			{
+				selectedTagEntryCycler = CycleModeFactory.CreateIntCycle(CycleMode.Cycle);
+				selectedTagEntryCycler.Init(0);
+				return;
+			}
 			foreach (var entry in playlist.playlistEntries)
             {
 				if (entry.ScenarioTag == currentlySelectedTag)
@@ -61,6 +77,11 @@ namespace CLATR
 			selectedTagEntryCycler.Init(selectedTagEntries.Count);
 		}
 
+		/// <summary>
+		/// Gets the next entry with a scenario tag, following the playlist's cycle mode among the entries with that tag.
+		/// </summary>
+		/// <param name="requestedTag">The tag to choose from.</param>
+		/// <returns>The entry, or null if no entry has the tag.</returns>
 		public MusicPlaylistEntry GetPlaylistEntryByScenarioTag (MusicScenarioTag requestedTag)
 		{
 			if (requestedTag != currentlySelectedTag)
@@ -81,25 +102,31 @@ namespace CLATR
 
 		}
 
-		/// <summary>
-		/// Gets any additional zone volume scaling for this assignment.
-		/// </summary>
-		/// <returns>The zone volume scaling.</returns>
+		/// <summary>The playlist's volume.</summary>
+		/// <returns>Linear volume, or 1 if no playlist is set.</returns>
 		public float GetPlaylistVolume()
 		{
-			return playlist.playlistVolume;
+			return playlist != null ? playlist.playlistVolume : 1.0f;
 		}
 
+		/// <summary>Sets the entry that the next <see cref="GetNextPlaylistEntry"/> returns.</summary>
+		/// <param name="index">0-based entry index.</param>
 		public void SetPlaylistIndex(int index)
 		{
 			playlistEntryCycler.SetNextIndex(index);
 		}
 
+        /// <summary>The index of the entry last returned by <see cref="GetNextPlaylistEntry"/>.</summary>
+        /// <returns>0-based entry index.</returns>
         public int CurrentPlaylistIndex()
 		{
 			return currentPlaylistIndex;
 		}
 
+        /// <summary>
+        /// How many entries have the scenario tag last requested from <see cref="GetPlaylistEntryByScenarioTag"/>.
+        /// </summary>
+        /// <returns>The entry count.</returns>
         public int GetNumberOfEntriesWithSelectedTag()
 		{
 			return selectedTagEntries.Count;

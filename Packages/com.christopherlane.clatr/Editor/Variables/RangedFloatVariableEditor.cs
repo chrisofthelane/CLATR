@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 
 
+/// <summary>Custom Inspector for <see cref="CLATR.RangedFloatVariable"/>.</summary>
 [CustomEditor(typeof(CLATR.RangedFloatVariable))]
 public class RangedFloatVariableEditor : Editor
 {
@@ -22,6 +23,7 @@ public class RangedFloatVariableEditor : Editor
         maxProp = serializedObject.FindProperty("max");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
         serializedObject.Update();

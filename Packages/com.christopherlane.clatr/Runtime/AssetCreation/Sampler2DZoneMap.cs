@@ -15,11 +15,21 @@ namespace CLATR
 	[System.Serializable]
     public class Sampler2DZoneMap : ScriptableObject
     {
+		/// <summary>The zones on the map, each with its X and Y ranges.</summary>
 		public List<Sampler2DZoneAssignment> zoneAssignments;
+		/// <summary>Inspector setting: whether the zone details are expanded.</summary>
 		public bool showZoneDetails;
 
+        /// <summary>
+        /// Splits an X range evenly between the zones, in list order. The last zone takes any remainder. Y ranges are unchanged.
+        /// </summary>
+        /// <param name="start">The start of the range.</param>
+        /// <param name="end">The end of the range.</param>
         public void DistributeAcrossX(int start = 0, int end = 100)
 		{
+			//Nothing to distribute (and avoids dividing by zero) for an empty map.
+			if (zoneAssignments == null || zoneAssignments.Count == 0) return;
+
 			int currentX = start;
 			int distributionInterval = (end - start) / zoneAssignments.Count;
 
@@ -34,8 +44,16 @@ namespace CLATR
 			zoneAssignments[zoneAssignments.Count - 1].rangeX.rangeMax = end;         
 		}
 
+		/// <summary>
+		/// Splits a Y range evenly between the zones, in list order. The last zone takes any remainder. X ranges are unchanged.
+		/// </summary>
+		/// <param name="start">The start of the range.</param>
+		/// <param name="end">The end of the range.</param>
 		public void DistributeAcrossY(int start = 0, int end = 100)
         {
+            //Nothing to distribute (and avoids dividing by zero) for an empty map.
+            if (zoneAssignments == null || zoneAssignments.Count == 0) return;
+
             int currentY = start;
             int distributionInterval = (end - start) / zoneAssignments.Count;
 

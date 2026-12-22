@@ -11,10 +11,11 @@ touches is a mirror of it. Run from anywhere in the repository:
     python3 Tools/release.py 2.1.0              # rewrite the files
     python3 Tools/release.py 2.1.0 --dry-run    # show what would change
     python3 Tools/release.py 2.1.0 --commit     # rewrite, commit, and tag
+    python3 Tools/release.py 2.1.0 --unitypackage --dlls   # also build the downloads
 
 Pushing is always left to you:
 
-    git push origin master --follow-tags
+    git push origin main --follow-tags
 """
 
 import argparse
@@ -158,6 +159,8 @@ def main():
                         help="release date as YYYY-MM-DD (defaults to today)")
     parser.add_argument("--unitypackage", action="store_true",
                         help="also build the .unitypackage for manual installs")
+    parser.add_argument("--dlls", action="store_true",
+                        help="also build the precompiled DLLs and their .unitypackage (Tools/build_dlls.py)")
     args = parser.parse_args()
 
     if not SEMVER.match(args.version):
@@ -165,9 +168,12 @@ def main():
 
     os.chdir(repo_root())
 
-    release_date = (
-        dt.date.fromisoformat(args.date) if args.date else dt.date.today()
-    )
+    try:
+        release_date = (
+            dt.date.fromisoformat(args.date) if args.date else dt.date.today()
+        )
+    except ValueError:
+        raise ReleaseError(f"'{args.date}' is not a valid date. Use YYYY-MM-DD.")
     iso_date = release_date.isoformat()
     display_date = f"{release_date:%b} {release_date.day}, {release_date.year}"
 
@@ -245,12 +251,18 @@ def main():
             [sys.executable, "Tools/build_unitypackage.py"], check=True
         )
 
+    if args.dlls:
+        print()
+        # Also after the bump, so the DLLs carry the new version (CLATRVersion and
+        # the assembly version) and land in Build/DLL/<new version>/.
+        subprocess.run([sys.executable, "Tools/build_dlls.py"], check=True)
+
     if not args.commit:
         print(
             "\nNext:\n"
             f"    git add -A && git commit -s -m 'Release {args.version}'\n"
             f"    git tag -a v{args.version} -m 'CLATR {args.version}'\n"
-            "    git push origin master --follow-tags"
+            "    git push origin main --follow-tags"
         )
         return
 
@@ -262,7 +274,7 @@ def main():
         check=True,
     )
     print(f"\nCommitted and tagged v{args.version}. Push with:")
-    print("    git push origin master --follow-tags")
+    print("    git push origin main --follow-tags")
 
 
 def unified(before, after):

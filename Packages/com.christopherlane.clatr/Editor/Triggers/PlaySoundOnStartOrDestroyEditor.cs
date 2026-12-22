@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="PlaySoundOnStartOrDestroy"/>.</summary>
 [CustomEditor(typeof(PlaySoundOnStartOrDestroy))]
 [CanEditMultipleObjects]
 public class PlaySoundOnStartOrDestroyEditor : Editor 
@@ -45,6 +46,7 @@ public class PlaySoundOnStartOrDestroyEditor : Editor
 		destroyVoiceAfterPlayingProp = serializedObject.FindProperty("destroyVoiceAfterPlaying");
      }
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {
         serializedObject.Update();

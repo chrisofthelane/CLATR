@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="FloatToVoicePoolMods"/>.</summary>
 [CustomEditor(typeof(FloatToVoicePoolMods))]
 [CanEditMultipleObjects]
 public class FloatToVoicePoolModsEditor : Editor 
@@ -27,6 +28,7 @@ public class FloatToVoicePoolModsEditor : Editor
 		inputFilterProp = serializedObject.FindProperty("inputFilter");
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {
 

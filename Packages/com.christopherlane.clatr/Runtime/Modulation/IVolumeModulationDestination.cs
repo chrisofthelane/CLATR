@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Something whose volume can follow modulators continuously while it plays, such as a sampler or a voice pool.
+	/// </summary>
 	public interface IVolumeModulationDestination
 	{
 		/// <summary>

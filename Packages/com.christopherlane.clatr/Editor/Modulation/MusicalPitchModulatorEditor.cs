@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="MusicalPitchModulator"/>.</summary>
 [CustomEditor(typeof(MusicalPitchModulator))]
 [CanEditMultipleObjects]
 public class MusicalPitchModulatorEditor : Editor
@@ -35,6 +36,7 @@ public class MusicalPitchModulatorEditor : Editor
         transposeProp = serializedObject.FindProperty("localTransposeOffset");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
         serializedObject.Update();

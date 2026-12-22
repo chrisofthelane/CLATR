@@ -73,6 +73,14 @@ crashlytics-build.properties
 **/[Aa]ssets/[Ss]treamingAssets/aa.meta
 **/[Aa]ssets/[Ss]treamingAssets/aa/*
 
-# Release artifacts from Tools/build_unitypackage.py. Rebuilt from the package on
-# demand and published to the repository's Downloads section, not committed.
-/Build/
+# Release artifacts from Tools/build_unitypackage.py and Tools/build_dlls.py are
+# committed, so the root Build/ folder is un-ignored here, after the [Bb]uild/ rule
+# above. The DLL debug symbols are un-ignored too: the loose DLL folder ships them
+# with their .meta files, and the .unitypackage holds the same files.
+!/Build/
+!/Build/**/*.pdb
+!/Build/**/*.pdb.meta
+
+# Written by Unity 6000.3's Package Manager into ProjectSettings/. It's encoded and
+# undocumented, so it isn't committed.
+**/ProjectSettings/PackageManager.policy

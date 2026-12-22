@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="EnvelopeToFloatProcessing"/>.</summary>
 [CustomEditor(typeof(EnvelopeToFloatProcessing))]
 [CanEditMultipleObjects]
 public class EnvelopeToFloatProcessingEditor : Editor 
@@ -37,6 +38,7 @@ public class EnvelopeToFloatProcessingEditor : Editor
         outFloatProp = serializedObject.FindProperty("outFloat");
     }
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {      
         serializedObject.Update();
@@ -78,7 +80,7 @@ public class EnvelopeToFloatProcessingEditor : Editor
         EditorGUI.indentLevel++;
         EditorGUILayout.PropertyField(interpolationStyleProp, new GUIContent("Interpolation Style", "Whether envelope segments are linear or exponential curves."));
         
-        EditorGUILayout.PropertyField(remapOutputRangeProp, new GUIContent("Remap Output", "Enableto remap the output from 0 to peak to arbitrary floats.\n\n" +
+        EditorGUILayout.PropertyField(remapOutputRangeProp, new GUIContent("Remap Output", "Enable to remap the output from 0 -> max envelope value to arbitrary floats.\n\n" +
            "This is especially useful to invert the envelope, use negative values, or offset the range while working with normalized envelope values."));
 
         EditorGUI.indentLevel++;

@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Sets an AudioLowPassFilter's cutoff from the averaged speed of a <see cref="VelocityTracker"/>, mapping the input filter's range onto the output frequency range. With the input filter set to Bypass, the value is used directly as the cutoff in Hz.
+	/// </summary>
 	[AddComponentMenu("CLATR/Modulation/Velocity to LowPass Filter Mod")]
 	public class VelocityToLPFilterMod : MonoBehaviour
 	{
@@ -47,6 +50,8 @@ namespace CLATR
 
 		void Update()
 		{
+			if (tracker == null || filter == null) return;
+
 			float newInput = tracker.GetAverage();
 			if (inputFilter.ProcessInput(ref newInput))
 			{

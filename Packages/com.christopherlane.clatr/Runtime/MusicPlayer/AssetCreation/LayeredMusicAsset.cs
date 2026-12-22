@@ -8,12 +8,15 @@ using UnityEngine;
 
 namespace CLATR
 {      
+	/// <summary>
+	/// A piece of layered music for <see cref="LayeredMusicPlayer"/>: its layers, their volume groups, and the fade and transition settings.
+	/// </summary>
 	[CreateAssetMenu(fileName = "New Layered Music Asset", menuName = "CLATR/Music/Layered Music Asset", order = 1)]
 	public class LayeredMusicAsset : ScriptableObject
 	{
 		/// <summary>
 		/// <para>Whether to use the Simple or Advanced settings.</para>
-		/// <para>Simple: A single fade time is used for all layers to start/stop and fade.<para>
+		/// <para>Simple: A single fade time is used for all layers to start/stop and fade.</para>
 		/// <para>Advanced: Additional settings for each layer's start/stop/fade times, and custom Transitions per layer.</para>
         /// </summary>
 		public FeatureMode featureMode;
@@ -34,6 +37,7 @@ namespace CLATR
         /// </summary>
 		public MusicTransitionsAsset sharedTransitions;
 
+        /// <summary>Adds a new layer with default settings.</summary>
         public void AddNewLayer(){
 	        musicLayerAssignments.Add(new MusicLayerAssignment());
         }

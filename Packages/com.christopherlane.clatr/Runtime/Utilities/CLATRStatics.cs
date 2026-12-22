@@ -6,6 +6,13 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public static class CLATRStatics {
-    public const int DefaultSamplerExecutionOrder = 0;
+namespace CLATR
+{
+	/// <summary>Constants shared across CLATR.</summary>
+	public static class CLATRStatics {
+	    /// <summary>
+	    /// Script execution order of CLATR's samplers (<see cref="SimpleSampler"/>, <see cref="SimplePoolSampler"/>, <see cref="Sampler2D"/> and <see cref="LayeredOneShotSampler"/>). <see cref="SyncedSamplersPlayer"/> runs 50 after it, so the samplers it plays are set up first.
+	    /// </summary>
+	    public const int DefaultSamplerExecutionOrder = 0;
+	}
 }

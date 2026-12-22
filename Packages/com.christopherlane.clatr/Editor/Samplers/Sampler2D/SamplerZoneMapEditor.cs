@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="SamplerZoneMap"/>.</summary>
 [CustomEditor(typeof(SamplerZoneMap))]
 public class SamplerZoneMapEditor : Editor
 {
@@ -18,6 +19,7 @@ public class SamplerZoneMapEditor : Editor
 		zoneAssignmentsProp = serializedObject.FindProperty("zoneAssignments");
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
 	{
 		serializedObject.Update();

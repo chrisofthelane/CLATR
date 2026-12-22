@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Destroys this GameObject once its AudioSource has played and finished. Waits for the AudioSource to start first, so it can be added before playing.
+	/// </summary>
 	[AddComponentMenu("CLATR/Triggers/Destroy After Playing Sound")]
 	[RequireComponent(typeof(AudioSource))]
 	public class DestroyAfterPlayingSound : MonoBehaviour

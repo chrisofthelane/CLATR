@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="RangedAHDSREnvelopeDataComponent"/>.</summary>
 [CustomEditor(typeof(RangedAHDSREnvelopeDataComponent))]
 public class RangedAHDSREnvelopeDataComponentEditor : Editor
 {
@@ -83,6 +84,7 @@ public class RangedAHDSREnvelopeDataComponentEditor : Editor
 		releaseCurveProp = envelopeDataProp.FindPropertyRelative("releaseCurve");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
         serializedObject.Update();

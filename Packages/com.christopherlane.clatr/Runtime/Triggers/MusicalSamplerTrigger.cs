@@ -9,6 +9,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Plays a sampler at musical pitches, stepping through the intervals of an <see cref="IntervalSet"/> each time it is triggered.
+	/// </summary>
 	[AddComponentMenu("CLATR/Triggers/Musical Sampler Trigger")]
 	public class MusicalSamplerTrigger : MonoBehaviour
 	{            
@@ -20,17 +23,22 @@ namespace CLATR
         [TextArea]
         private string implementationNotes;
 
+		/// <summary>Where the intervals come from.</summary>
 		public enum IntervalSetSource
         {
+            /// <summary>This component's own interval set and cycle mode.</summary>
             local,
+            /// <summary>A <see cref="SharedIntervalSet"/>, so several triggers step through one set together.</summary>
             shared
         }
         [SerializeField]
         private IntervalSetSource intervalSetSource;
 
+        /// <summary>The shared interval set used with IntervalSetSource.shared.</summary>
         public SharedIntervalSet sharedIntervalSet;
 
 		[SerializeField] private IntervalSet localIntervalSet;
+		/// <summary>The interval set used with IntervalSetSource.local. Setting it restarts the cycle.</summary>
 		public IntervalSet LocalIntervalSet
 		{
 			get { return localIntervalSet; }
@@ -64,9 +72,9 @@ namespace CLATR
 			}         
 		}
 
-        /// <summary>
-        /// Rebuild the object with current settings for scale/interval/cycle.
-        /// </summary>
+		/// <summary>
+		/// Restarts the cycle through the local interval set. Call after changing the set's contents or the cycle mode.
+		/// </summary>
 		public void ReInitLocalIntervals()
 		{
 			if (localIntervalSet == null)
@@ -75,13 +83,15 @@ namespace CLATR
 				return;
 			}
 			intervalCycler = CycleModeFactory.CreateIntCycle(cycleMode);
-            intervalCycler.Init(localIntervalSet.Intervals.Count);
+            intervalCycler.Init(localIntervalSet.Intervals != null ? localIntervalSet.Intervals.Count : 0);
 		}
 
 		/// <summary>
-		/// Triggers the sampler to play, using the next musical tone in the system.
+		/// Plays the sampler at the next interval in the set, plus the set's transposition and <see cref="localTransposeOffset"/>.
 		/// </summary>
-		/// <param name="volume">Optional volume to play the sound at (0.0 to 1.0).</param>
+		/// <param name="volume">Volume to play at, 0 to 1.</param>
+		/// <param name="pitch">Pitch multiplier, applied on top of the interval.</param>
+		/// <param name="scheduledTime">DSP time to play at; 0 means now.</param>
 		public void TriggerStart(float volume = 1f, float pitch = 1f, double scheduledTime = 0)
 		{
 			if (sampler == null)
@@ -94,10 +104,18 @@ namespace CLATR
             switch (intervalSetSource)
             {
                 case IntervalSetSource.local:
-                    nextInterval = localIntervalSet.Intervals[intervalCycler.GetNext()] + localIntervalSet.Transposition;
+                    //No interval set (or an empty one) plays the untransposed note.
+                    if (localIntervalSet != null && localIntervalSet.Intervals != null && localIntervalSet.Intervals.Count > 0)
+                    {
+                        if (intervalCycler == null) ReInitLocalIntervals();
+                        nextInterval = localIntervalSet.Intervals[intervalCycler.GetNext()] + localIntervalSet.Transposition;
+                    }
                     break;
                 case IntervalSetSource.shared:
-                    nextInterval = sharedIntervalSet.GetNextInterval();
+                    if (sharedIntervalSet != null)
+                    {
+                        nextInterval = sharedIntervalSet.GetNextInterval();
+                    }
                     break;
             }
 
@@ -106,9 +124,8 @@ namespace CLATR
             sampler.Play(volume, pitch * CLMath.ConvertIntervalToPitchScale(nextInterval), scheduledTime: scheduledTime);
         }
 
-        /// <summary>
-        /// Stops the sampler playback.
-        /// </summary>
+        /// <summary>Stops the sampler.</summary>
+        /// <param name="scheduledTime">DSP time to stop at; 0 means now.</param>
         public void TriggerStop(double scheduledTime = 0)
         {
 			if (sampler == null)

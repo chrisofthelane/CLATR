@@ -8,12 +8,14 @@ using UnityEngine;
 using UnityEditor;
 
 
+/// <summary>Draws <see cref="CLATR.FloatReference"/> fields in the Inspector.</summary>
 [CustomPropertyDrawer(typeof(CLATR.FloatReference))]
 public class FloatReferenceDrawer : PropertyDrawer
 {
 	int lineNumber;
 	float yOffset;
 
+    /// <inheritdoc/>
     public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
     {
 		lineNumber = 0;
@@ -53,6 +55,7 @@ public class FloatReferenceDrawer : PropertyDrawer
         EditorGUI.EndProperty(); 
     }
 
+	/// <inheritdoc/>
 	public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
 	{
 

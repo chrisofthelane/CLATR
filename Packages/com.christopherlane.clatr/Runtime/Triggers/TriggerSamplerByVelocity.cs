@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Plays a sampler when the object's speed, read from a <see cref="VelocityTracker"/>, rises above a threshold, and (unless one-shot) stops it when the speed falls back below the reset threshold.
+	/// </summary>
 	[AddComponentMenu("CLATR/Triggers/Trigger Sampler By Velocity")]
 	public class TriggerSamplerByVelocity : MonoBehaviour
 	{
@@ -30,10 +33,14 @@ namespace CLATR
 		[SerializeField]
 		private VelocityTracker tracker;
 
+		/// <summary>Which speed reading is used.</summary>
 		public enum TrackingMode
 		{
+			/// <summary>The current speed.</summary>
 			Realtime,
+			/// <summary>The tracker's averaged speed.</summary>
 			Average,
+			/// <summary>Tracking is off; the sampler is not triggered.</summary>
 			Off
 		}
 
@@ -60,9 +67,12 @@ namespace CLATR
 		[Range(0.0f, 20.0f)]
 		public float resetThreshold = 3.0f;
 
+		/// <summary>How the play volume is chosen.</summary>
 		public enum VolumeMode
 		{
+			/// <summary>Plays at <see cref="fixedVolume"/>.</summary>
 			Fixed,
+			/// <summary>Plays at the speed after it is mapped through the input filter.</summary>
 			VelocityScaled
 		}
 		/// <summary>
