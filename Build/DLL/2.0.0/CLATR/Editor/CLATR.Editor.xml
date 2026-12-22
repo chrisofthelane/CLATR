@@ -1,0 +1,529 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>CLATR.Editor</name>
+    </assembly>
+    <members>
+        <member name="T:FloatTrackerEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.FloatTracker"/>.</summary>
+        </member>
+        <member name="M:FloatTrackerEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:LerpingFloatSmootherEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.LerpingFloatSmoother"/>.</summary>
+        </member>
+        <member name="M:LerpingFloatSmootherEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:VelocityTrackerEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.VelocityTracker"/>.</summary>
+        </member>
+        <member name="M:VelocityTrackerEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:AHDSRAudioEnvelopeEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.AHDSRAudioEnvelope"/>.</summary>
+        </member>
+        <member name="M:AHDSRAudioEnvelopeEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:SharedVolumeControlEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.SharedVolumeControl"/>.</summary>
+        </member>
+        <member name="M:SharedVolumeControlEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:SmootherVolumeFaderEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.SmoothVolumeFader"/>.</summary>
+        </member>
+        <member name="M:SmootherVolumeFaderEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:CLATR.CLATREditorTools">
+            <summary>Shared drawing helpers and styles for the CLATR Inspectors.</summary>
+        </member>
+        <member name="P:CLATR.CLATREditorTools.MiniButton">
+            <summary>A cached copy of EditorStyles.miniButton. Only use it inside OnGUI.</summary>
+        </member>
+        <member name="P:CLATR.CLATREditorTools.MiniButtonRight">
+            <summary>A cached copy of EditorStyles.miniButtonRight. Only use it inside OnGUI.</summary>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.Header(System.String,System.String)">
+            <summary>Draws a bold section header.</summary>
+            <param name="label">Header text.</param>
+            <param name="tooltip">Tooltip shown on hover.</param>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.ShowArray(UnityEditor.SerializedProperty,System.String,System.String,System.Boolean,System.Boolean)">
+            <summary>Draws an array with a size field and a numbered field for each element.</summary>
+            <param name="array">The array property to draw.</param>
+            <param name="countName">Label for the size field.</param>
+            <param name="itemLabel">Label for each element, followed by its 1-based number.</param>
+            <param name="alwaysShow">If true, the array is always expanded and its foldout is replaced by a plain label.</param>
+            <param name="showDividers">If true, draws a divider line above each element.</param>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.ShowArrayWithRemovableItems(UnityEditor.SerializedProperty,System.String,System.Boolean,System.Boolean,System.Boolean,System.Boolean)">
+            <summary>Draws an array with a Remove button beside each element and an Add button below.</summary>
+            <param name="array">The array property to draw.</param>
+            <param name="itemLabel">Label for each element, followed by its 1-based number. Also used for the Add button text.</param>
+            <param name="alwaysShow">If true, the array is always expanded and its foldout is replaced by a plain label.</param>
+            <param name="showDividers">If true, draws a divider line above each element.</param>
+            <param name="showItemLabels">If false, elements are drawn without labels.</param>
+            <param name="showPropertyName">If false (and alwaysShow is true), the array name label is not drawn.</param>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.ShowCompactArray(UnityEditor.SerializedProperty,System.String,System.Boolean)">
+            <summary>Draws an array with a size field and unlabelled elements.</summary>
+            <param name="array">The array property to draw.</param>
+            <param name="countName">Label for the size field.</param>
+            <param name="alwaysShow">If true, the array is always expanded and its foldout is replaced by a plain label.</param>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.ProgressBar(System.Single,System.String,System.Single)">
+            <summary>Draws a read-only bar filled to value / range.</summary>
+            <param name="value">The value to show.</param>
+            <param name="label">Text drawn on the bar.</param>
+            <param name="range">The value that fills the bar.</param>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.OnOffBox(System.Boolean,System.String)">
+            <summary>
+            Draws a bar that is full when on and empty when off, labelled "label: On" or "label: Off".
+            </summary>
+            <param name="state">The state to show.</param>
+            <param name="label">Text drawn before the state.</param>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.DrawerMinMaxRangedSlider(UnityEngine.Rect,UnityEngine.GUIContent,UnityEditor.SerializedProperty,UnityEditor.SerializedProperty,System.Single,System.Single,System.String,System.String)">
+            <summary>
+            Draws a min/max slider bound to two float properties, with a line below showing both values. For property drawers: it takes two lines of height.
+            </summary>
+            <param name="position">Rect of the slider line. The value line is drawn one line below it.</param>
+            <param name="guiContent">Label for the slider.</param>
+            <param name="minProperty">Float property for the lower value.</param>
+            <param name="maxProperty">Float property for the upper value.</param>
+            <param name="minValue">Lowest value the slider allows.</param>
+            <param name="maxValue">Highest value the slider allows.</param>
+            <param name="roundingString">Number format for the shown values, for example "F2".</param>
+            <param name="unit">Text appended to each shown value, for example "s".</param>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.MinMaxRangedSlider(UnityEngine.GUIContent,UnityEditor.SerializedProperty,UnityEditor.SerializedProperty,System.Single,System.Single,System.String,System.String)">
+            <summary>
+            Draws a min/max slider bound to two float properties, with a line below showing both values. Uses automatic layout.
+            </summary>
+            <param name="guiContent">Label for the slider.</param>
+            <param name="minProperty">Float property for the lower value.</param>
+            <param name="maxProperty">Float property for the upper value.</param>
+            <param name="minValue">Lowest value the slider allows.</param>
+            <param name="maxValue">Highest value the slider allows.</param>
+            <param name="roundingString">Number format for the shown values, for example "F2".</param>
+            <param name="unit">Text appended to each shown value, for example "s".</param>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.MinMaxRangedIntSlider(UnityEngine.GUIContent,UnityEditor.SerializedProperty,UnityEditor.SerializedProperty,System.Int32,System.Int32,System.String)">
+            <summary>
+            Draws a min/max slider bound to two int properties, with a line below showing both values.
+            </summary>
+            <param name="guiContent">Label for the slider.</param>
+            <param name="minProperty">Int property for the lower value.</param>
+            <param name="maxProperty">Int property for the upper value.</param>
+            <param name="minValue">Lowest value the slider allows.</param>
+            <param name="maxValue">Highest value the slider allows.</param>
+            <param name="unit">Text appended to each shown value.</param>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.MinMaxPercentageSlider(UnityEngine.GUIContent,UnityEditor.SerializedProperty,UnityEditor.SerializedProperty,System.Single,System.Single,System.String)">
+            <summary>
+            Draws a min/max slider bound to two float properties, showing each value as a percentage of the range.
+            </summary>
+            <param name="guiContent">Label for the slider.</param>
+            <param name="minProperty">Float property for the lower value.</param>
+            <param name="maxProperty">Float property for the upper value.</param>
+            <param name="minValue">The value shown as 0%.</param>
+            <param name="maxValue">The value shown as 100%.</param>
+            <param name="roundingString">Number format for the percentages, for example "F0".</param>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.PercentageSlider(UnityEngine.GUIContent,UnityEditor.SerializedProperty,System.Single,System.Single)">
+            <summary>
+            Draws a 0 to 100% int slider bound to a float property. The property is stored in the minValue..maxValue range. Uses automatic layout.
+            </summary>
+            <param name="guiContent">Label for the slider.</param>
+            <param name="valueProperty">The float property to edit.</param>
+            <param name="minValue">The value stored at 0%.</param>
+            <param name="maxValue">The value stored at 100%.</param>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.DrawerPercentageSlider(UnityEngine.Rect,UnityEngine.GUIContent,UnityEditor.SerializedProperty,System.Single,System.Single)">
+            <summary>
+            Draws a 0 to 100% int slider bound to a float property, at a fixed position. For property drawers.
+            </summary>
+            <param name="position">Rect to draw in.</param>
+            <param name="guiContent">Label for the slider.</param>
+            <param name="valueProperty">The float property to edit.</param>
+            <param name="minValue">The value stored at 0%.</param>
+            <param name="maxValue">The value stored at 100%.</param>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.ValueToPercent(System.Single,System.Single,System.Single)">
+            <summary>
+            Position of a value within min..max, as 0-100. Accounts for a non-zero minimum.
+            </summary>
+        </member>
+        <member name="M:CLATR.CLATREditorTools.WarningText(System.String)">
+            <summary>Draws text inside a help box.</summary>
+            <param name="text">The text to show.</param>
+        </member>
+        <member name="T:AHDSREnvelopeDataDrawer">
+            <summary>Draws <see cref="T:CLATR.AHDSREnvelopeData"/> fields in the Inspector.</summary>
+        </member>
+        <member name="M:AHDSREnvelopeDataDrawer.OnGUI(UnityEngine.Rect,UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="M:AHDSREnvelopeDataDrawer.GetPropertyHeight(UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="T:RangedAHDSREnvelopeDataAssetEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.RangedAHDSREnvelopeDataAsset"/>.</summary>
+        </member>
+        <member name="M:RangedAHDSREnvelopeDataAssetEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:RangedAHDSREnvelopeDataComponentEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.RangedAHDSREnvelopeDataComponent"/>.</summary>
+        </member>
+        <member name="M:RangedAHDSREnvelopeDataComponentEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:RangedAHDSREnvelopeDataDrawer">
+            <summary>Draws <see cref="T:CLATR.RangedAHDSREnvelopeData"/> fields in the Inspector.</summary>
+        </member>
+        <member name="M:RangedAHDSREnvelopeDataDrawer.OnGUI(UnityEngine.Rect,UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="M:RangedAHDSREnvelopeDataDrawer.FindEnvelopeDataProperty(UnityEditor.SerializedProperty)">
+            <summary>
+            RangedAHDSREnvelopeData does not serialize its own base envelope; the base AHDSREnvelopeData lives next to it,
+            as an "envelopeData" field on the same asset or component. Look there (and inside, for forward compatibility).
+            </summary>
+        </member>
+        <member name="M:RangedAHDSREnvelopeDataDrawer.GetPropertyHeight(UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="T:EnvelopeToFloatProcessingEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.EnvelopeToFloatProcessing"/>.</summary>
+        </member>
+        <member name="M:EnvelopeToFloatProcessingEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:EnvelopeToSamplerModsEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.EnvelopeToSamplerMods"/>.</summary>
+        </member>
+        <member name="M:EnvelopeToSamplerModsEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:FloatToHPFilterModEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.FloatToHPFilterMod"/>.</summary>
+        </member>
+        <member name="M:FloatToHPFilterModEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:FloatToIntProcessorEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.FloatToIntProcessor"/>.</summary>
+        </member>
+        <member name="M:FloatToIntProcessorEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:FloatToLPFilterModEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.FloatToLPFilterMod"/>.</summary>
+        </member>
+        <member name="M:FloatToLPFilterModEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:FloatToSamplerModsEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.FloatToSamplerMods"/>.</summary>
+        </member>
+        <member name="M:FloatToSamplerModsEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:FloatToSmoothFaderEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.FloatToSmoothFader"/>.</summary>
+        </member>
+        <member name="M:FloatToSmoothFaderEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:FloatToVoicePoolModsEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.FloatToVoicePoolMods"/>.</summary>
+        </member>
+        <member name="M:FloatToVoicePoolModsEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:IntToFloatProcessingEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.IntToFloatProcessing"/>.</summary>
+        </member>
+        <member name="M:IntToFloatProcessingEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:MusicalPitchModulatorEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.MusicalPitchModulator"/>.</summary>
+        </member>
+        <member name="M:MusicalPitchModulatorEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:VelocityToHPFilterModEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.VelocityToHPFilterMod"/>.</summary>
+        </member>
+        <member name="M:VelocityToHPFilterModEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:VelocityToLPFilterModEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.VelocityToLPFilterMod"/>.</summary>
+        </member>
+        <member name="M:VelocityToLPFilterModEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:VelocityToSamplerModsEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.VelocityToSamplerMods"/>.</summary>
+        </member>
+        <member name="M:VelocityToSamplerModsEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:VelocityToSmoothFaderEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.VelocityToSmoothFader"/>.</summary>
+        </member>
+        <member name="M:VelocityToSmoothFaderEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:LayeredMusicAssetEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.LayeredMusicAsset"/>.</summary>
+        </member>
+        <member name="M:LayeredMusicAssetEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:LayeredMusicPlayerEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.LayeredMusicPlayer"/>.</summary>
+        </member>
+        <member name="M:LayeredMusicPlayerEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:MusicPlaylistAssetEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.MusicPlaylistAsset"/>.</summary>
+        </member>
+        <member name="M:MusicPlaylistAssetEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="M:MusicPlaylistAssetEditor.DrawPlaylistEntryArray(UnityEditor.SerializedProperty,System.Boolean,System.Boolean)">
+            <summary>Draws a list of playlist entries, each with a numbered name heading.</summary>
+            <param name="array">The playlistEntries array property.</param>
+            <param name="showDividers">If true, draws a divider line above each entry.</param>
+            <param name="showAddRemoveButtons">If true, draws a Remove button for each entry and an Add Entry button below.</param>
+        </member>
+        <member name="T:MusicPlaylistEntryDrawer">
+            <summary>Draws <see cref="T:CLATR.MusicPlaylistEntry"/> fields in the Inspector.</summary>
+        </member>
+        <member name="M:MusicPlaylistEntryDrawer.OnGUI(UnityEngine.Rect,UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="M:MusicPlaylistEntryDrawer.GetPropertyHeight(UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="T:MusicPlaylistPlayerEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.MusicPlaylistPlayer"/>.</summary>
+        </member>
+        <member name="M:MusicPlaylistPlayerEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:MusicTransitionsAssetEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.MusicTransitionsAsset"/>.</summary>
+        </member>
+        <member name="M:MusicTransitionsAssetEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:SamplerMusicPlayerEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.SamplerMusicPlayer"/>.</summary>
+        </member>
+        <member name="M:SamplerMusicPlayerEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:SimpleMusicPlayerEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.SimpleMusicPlayer"/>.</summary>
+        </member>
+        <member name="M:SimpleMusicPlayerEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:AudioParticleEmitterEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.AudioParticleEmitter"/>.</summary>
+        </member>
+        <member name="M:AudioParticleEmitterEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:AudioParticlePooledEmitterEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.AudioParticlePooledEmitter"/>.</summary>
+        </member>
+        <member name="M:AudioParticlePooledEmitterEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:LayeredOneShotAssetEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.LayeredOneShotAsset"/>.</summary>
+        </member>
+        <member name="M:LayeredOneShotAssetEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:LayeredOneShotSamplerEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.LayeredOneShotSampler"/>.</summary>
+        </member>
+        <member name="M:LayeredOneShotSamplerEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:OneShotSamplerLayerDrawer">
+            <summary>Draws <see cref="T:CLATR.OneShotSamplerLayer"/> fields in the Inspector.</summary>
+        </member>
+        <member name="M:OneShotSamplerLayerDrawer.OnGUI(UnityEngine.Rect,UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="M:OneShotSamplerLayerDrawer.GetPropertyHeight(UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="T:Sampler2DEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.Sampler2D"/>.</summary>
+        </member>
+        <member name="M:Sampler2DEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:Sampler2DZoneMapEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.Sampler2DZoneMap"/>.</summary>
+        </member>
+        <member name="M:Sampler2DZoneMapEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:SamplerZoneMapEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.SamplerZoneMap"/>.</summary>
+        </member>
+        <member name="M:SamplerZoneMapEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:SimplePoolSamplerEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.SimplePoolSampler"/>.</summary>
+        </member>
+        <member name="M:SimplePoolSamplerEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:SimpleSamplerEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.SimpleSampler"/>.</summary>
+        </member>
+        <member name="M:SimpleSamplerEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:MusicalSamplerTriggerEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.MusicalSamplerTrigger"/>.</summary>
+        </member>
+        <member name="M:MusicalSamplerTriggerEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:PlaySamplerOnStartOrDestroyEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.PlaySamplerOnStartOrDestroy"/>.</summary>
+        </member>
+        <member name="M:PlaySamplerOnStartOrDestroyEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:PlaySoundOnStartOrDestroyEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.PlaySoundOnStartOrDestroy"/>.</summary>
+        </member>
+        <member name="M:PlaySoundOnStartOrDestroyEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:TriggerEnvelopeSamplerModsByFloatEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.TriggerEnvelopeSamplerModsByFloat"/>.</summary>
+        </member>
+        <member name="M:TriggerEnvelopeSamplerModsByFloatEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:TriggerSamplerByCollisionEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.TriggerSamplerByCollision"/>.</summary>
+        </member>
+        <member name="M:TriggerSamplerByCollisionEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:TriggerSamplerByFastDirectionChangeEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.TriggerSamplerByFastDirectionChange"/>.</summary>
+        </member>
+        <member name="M:TriggerSamplerByFastDirectionChangeEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:TriggerSamplerByFloatEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.TriggerSamplerByFloat"/>.</summary>
+        </member>
+        <member name="M:TriggerSamplerByFloatEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:TriggerSamplerByTimerEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.TriggerSamplerByTimer"/>.</summary>
+        </member>
+        <member name="M:TriggerSamplerByTimerEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:TriggerSamplerByVelocityEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.TriggerSamplerByVelocity"/>.</summary>
+        </member>
+        <member name="M:TriggerSamplerByVelocityEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:CLATRVersionEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.CLATRVersion"/>.</summary>
+        </member>
+        <member name="M:CLATRVersionEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:FilterCollisionsByTagEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.FilterCollisionsByTag"/>.</summary>
+        </member>
+        <member name="M:FilterCollisionsByTagEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:ScaledValueFilterDrawer">
+            <summary>Draws <see cref="T:CLATR.ScaledValueFilter"/> fields in the Inspector.</summary>
+        </member>
+        <member name="M:ScaledValueFilterDrawer.OnGUI(UnityEngine.Rect,UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="T:CLATRShowOnlyDrawer">
+            <summary>Draws fields marked with <see cref="T:CLATR.CLATRShowOnlyAttribute"/>.</summary>
+        </member>
+        <member name="M:CLATRShowOnlyDrawer.OnGUI(UnityEngine.Rect,UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="T:ValueFilterDrawer">
+            <summary>Draws <see cref="T:CLATR.ValueFilter"/> fields in the Inspector.</summary>
+        </member>
+        <member name="M:ValueFilterDrawer.OnGUI(UnityEngine.Rect,UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="T:FloatReferenceDrawer">
+            <summary>Draws <see cref="T:CLATR.FloatReference"/> fields in the Inspector.</summary>
+        </member>
+        <member name="M:FloatReferenceDrawer.OnGUI(UnityEngine.Rect,UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="M:FloatReferenceDrawer.GetPropertyHeight(UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="T:IntReferenceDrawer">
+            <summary>Draws <see cref="T:CLATR.IntReference"/> fields in the Inspector.</summary>
+        </member>
+        <member name="M:IntReferenceDrawer.OnGUI(UnityEngine.Rect,UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="M:IntReferenceDrawer.GetPropertyHeight(UnityEditor.SerializedProperty,UnityEngine.GUIContent)">
+            <inheritdoc/>
+        </member>
+        <member name="T:RangedFloatVariableEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.RangedFloatVariable"/>.</summary>
+        </member>
+        <member name="M:RangedFloatVariableEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:RangedIntVariableEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.RangedIntVariable"/>.</summary>
+        </member>
+        <member name="M:RangedIntVariableEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+        <member name="T:VolumeControlVariableEditor">
+            <summary>Custom Inspector for <see cref="T:CLATR.VolumeControlVariable"/>.</summary>
+        </member>
+        <member name="M:VolumeControlVariableEditor.OnInspectorGUI">
+            <inheritdoc/>
+        </member>
+    </members>
+</doc>

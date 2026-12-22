@@ -4,6 +4,7 @@ A script library of audio tools for Unity: samplers, envelopes, modulation, DSP,
 music playback, analysis, and audio triggers.
 
 - **Current version:** 2.0.0
+- **Requires:** Unity 6000.3 or later
 - **Developed against:** Unity 6 (6000.5.7f1)
 - **Namespace:** `CLATR`
 - **User guide:** [`Documentation/Guide.md`](Documentation/Guide.md)

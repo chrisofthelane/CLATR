@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking
 
+- CLATR now requires Unity 6000.3 or later (it was 6000.0). 6000.3 is the oldest
+  Unity line whose Apple silicon Editor runs without Rosetta 2, so it is the oldest
+  one the package is built and tested on.
 - `VolumeControlVariable.Value` is now linear gain in both directions. Before, the
   getter returned linear gain but the setter expected decibels, so
   `v.Value = v.Value` changed the volume. Code that set `Value` in decibels must
@@ -57,7 +60,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `VolumeControlVariable.Decibels`, for getting and setting the volume in dB.
 - `Tools/build_dlls.py` builds precompiled `CLATR.Runtime.dll` and
   `CLATR.Editor.dll`, with their doc-comment `.xml` files, the prefabs and a
-  `.unitypackage`. `Tools/release.py --dlls` runs it as part of a release.
+  `.unitypackage`. `Tools/release.py --dlls` runs it as part of a release. By
+  default it compiles with the newest installed Editor of the oldest supported
+  Unity line (6000.3).
+- The built `.unitypackage` files and DLLs in `Build/` are now committed. Both
+  builders give byte-identical files when nothing has changed, so a rebuild doesn't
+  show up as a change.
 - `SimpleSampler` and `LayeredOneShotSampler` play sampler zones set to
   OneShotOnStop when they are stopped. `SimpleSampler` has one AudioSource, so its
   stop clip replaces the current note at the stop time. A `SimpleSampler` whose

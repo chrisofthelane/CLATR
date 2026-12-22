@@ -26,10 +26,11 @@ The CLATR folder holds:
 How it builds: it runs the C# compiler that ships inside a Unity Editor install,
 against that Editor's own engine and .NET Standard assemblies, with Unity's compiler
 settings. Unity itself never starts, so no license is needed and a build takes
-seconds. By default it uses the Editor version the development project is on;
---unity picks another. The DLLs are compiled against that Editor's API, so building
-with the oldest Editor the package supports (package.json "unity") guarantees they
-don't call anything newer Editors added.
+seconds. The DLLs are compiled against that Editor's API, so by default it uses the
+newest installed Editor of the oldest line the package supports (package.json
+"unity", e.g. any 6000.3.x). That guarantees they don't call anything newer Editors
+added. If none is installed, it falls back to the development project's version and
+says so. --unity picks a specific Editor.
 
 Things worth knowing:
 
@@ -182,12 +183,45 @@ def find_toolchain(root):
     return None
 
 
-def locate_unity(explicit):
+def version_key(version):
+    """Sort key for an Editor version such as 6000.3.31f1."""
+    match = re.match(r"(\d+)\.(\d+)\.(\d+)([a-z]+)(\d+)", version)
+    if not match:
+        return None
+    major, minor, patch, stream, build = match.groups()
+    return int(major), int(minor), int(patch), stream, int(build)
+
+
+def newest_installed_in_line(line):
+    """The newest installed Editor whose version starts with line (e.g. "6000.3")."""
+    found = []
+    for folder in hub_editor_folders():
+        try:
+            entries = list(folder.iterdir())
+        except OSError:
+            continue
+        for entry in entries:
+            key = version_key(entry.name)
+            if key and entry.name.startswith(line + "."):
+                found.append((key, entry))
+    for _, entry in sorted(found, reverse=True):
+        toolchain = find_toolchain(entry)
+        if toolchain is not None:
+            return toolchain, entry.name
+    return None
+
+
+def locate_unity(explicit, minimum_line):
     if explicit:
         toolchain = find_toolchain(explicit)
         if toolchain is None:
             raise BuildError(f"No Unity Editor install found at {explicit}.")
         return toolchain, explicit
+
+    if minimum_line:
+        found = newest_installed_in_line(minimum_line)
+        if found:
+            return found
 
     version = project_unity_version()
     searched = []
@@ -432,7 +466,8 @@ class Layout:
 def main():
     parser = argparse.ArgumentParser(description="Build precompiled CLATR DLLs and a .unitypackage of them.")
     parser.add_argument("--unity", default=None,
-                        help="Unity Editor install to compile with (defaults to the development project's version)")
+                        help="Unity Editor install to compile with (defaults to the newest installed "
+                             "Editor of package.json's \"unity\" line, then the development project's version)")
     parser.add_argument("--output", default=None,
                         help="output folder (defaults to Build/DLL/<version>)")
     args = parser.parse_args()
@@ -449,7 +484,8 @@ def main():
     if clashes:
         raise BuildError(f"Fixed DLL GUIDs also used by package assets: {clashes}")
 
-    toolchain, unity_label = locate_unity(args.unity)
+    minimum = package_json.get("unity")
+    toolchain, unity_label = locate_unity(args.unity, minimum)
     print(f"CLATR {version} DLLs, compiled with Unity {unity_label}")
 
     output_dir = pathlib.Path(args.output) if args.output else OUTPUT_ROOT / version
@@ -551,11 +587,10 @@ def main():
     print(f"  assets    {count}, importing to {IMPORT_ROOT}/")
     print(f"  size      {package_path.stat().st_size / (1024 * 1024):.2f} MB")
 
-    minimum = package_json.get("unity")
     match = re.match(r"(\d+)\.(\d+)", unity_label) if not args.unity else None
     if minimum and match and tuple(map(int, match.groups())) > tuple(map(int, minimum.split(".")[:2])):
         print(f"  note      compiled against Unity {unity_label}; the package supports {minimum}+. "
-              f"Build with --unity pointing at a {minimum} Editor to be sure the DLLs "
+              f"Install a {minimum} Editor (or pass --unity) to be sure the DLLs "
               f"use nothing newer.")
 
 

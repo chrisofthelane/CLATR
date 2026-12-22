@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "displayName": "CLATR Audio Tools",
   "description": "A runtime audio toolkit for Unity: samplers, AHDSR envelopes, DSP filters, modulation routing, and layered/playlist music playback, with custom inspectors throughout.",
-  "unity": "6000.0",
+  "unity": "6000.3",
   "license": "MIT",
   "author": {
     "name": "Christopher Lane",
