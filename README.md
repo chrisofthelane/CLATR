@@ -1,4 +1,4 @@
-# CLATR — CL Audio Tools for Unity
+# CLATR — Chris Lane Audio Tool Repo
 
 A script library of audio tools for Unity: samplers, envelopes, modulation, DSP,
 music playback, analysis, and audio triggers.
@@ -113,7 +113,7 @@ The only requirement is attribution: the copyright notice and license text must 
 included with copies or substantial portions of the software. In practice, keeping
 the header comment at the top of the source files satisfies this.
 
-"CLATR" and "CL Audio Tools" are names of this project. The MIT license covers the
+"CLATR" (Chris Lane Audio Tool Repo) and "CL Audio Tools" are names of this project. The MIT license covers the
 code, not the project name — see [Trademark](#trademark).
 
 ### Third-party content
