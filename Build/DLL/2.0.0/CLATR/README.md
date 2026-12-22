@@ -5,7 +5,7 @@ music playback, analysis, and audio triggers.
 
 - **Namespace:** `CLATR`
 - **Requires:** Unity 6000.3 or later
-- **Developed against:** Unity 6 (6000.5.7f1)
+- **Developed against:** Unity 6 (6000.3.31f1)
 - **License:** MIT
 
 ## Installation
