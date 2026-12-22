@@ -101,13 +101,13 @@ going unnoticed.
 
 ```
 python3 Tools/release.py 2.1.0 --dry-run
-python3 Tools/release.py 2.1.0 --commit --unitypackage
+python3 Tools/release.py 2.1.0 --commit --unitypackage --dlls
 ```
 
 `--dry-run` prints the exact edits without writing. `--commit` writes them, commits
 with a DCO sign-off, and creates an annotated `v2.1.0` tag. Without `--commit` the
 files are rewritten and the git commands are printed for you to run yourself.
-`--unitypackage` also builds the downloadable archive described below.
+`--unitypackage` and `--dlls` also build the downloads described below.
 
 4. Push the commit *and* the tag:
 
@@ -120,7 +120,8 @@ until the tag reaches the remote.
 
 5. Create a GitHub Release for the `v2.1.0` tag and attach
    `Build/CLATR_AudioTools_v2.1.0.unitypackage` to it, so the manual-install route has
-   something to point at.
+   something to point at. Attach
+   `Build/DLL/2.1.0/CLATR_AudioTools_DLL_v2.1.0.unitypackage` too, for the DLL route.
 
 6. Verify the published package installs from a scratch project, using the git URL
    from the README. The development project consumes the package through a local
@@ -154,6 +155,41 @@ Consequences worth knowing:
   project. Installing both produces duplicate types and a GUID clash. Anyone
   switching between them must remove the old copy first, and this belongs in the
   release notes for any version where it might catch someone out.
+
+### The DLLs
+
+For projects that want the library precompiled, `Tools/build_dlls.py` builds
+`CLATR.Runtime.dll` (all platforms) and `CLATR.Editor.dll` (Editor only), each with
+an `.xml` file of the doc comments, so IDEs still show the code hints:
+
+```
+python3 Tools/build_dlls.py                          # -> Build/DLL/<version>/
+python3 Tools/build_dlls.py --unity /path/to/Unity.app
+```
+
+It writes a loose `CLATR/` folder (every file with its `.meta`) and
+`CLATR_AudioTools_DLL_v<version>.unitypackage`, which imports to
+`Assets/Plugins/CLATR/`. Both include the prefabs and the license.
+
+It runs the C# compiler that ships inside a Unity install, with Unity's compiler
+settings, so it doesn't start Unity or need a license, and it takes about a second.
+By default it uses the Editor version of the development project. The DLLs are
+compiled against that Editor's API, so for a release, build with the oldest Editor
+the package supports (`"unity"` in package.json) by passing `--unity`.
+
+Consequences worth knowing:
+
+- The DLL files keep fixed GUIDs, listed at the top of the script. Never change them:
+  they are what lets a project upgrade from one DLL release to the next without
+  losing component references.
+- Unity identifies a script inside a DLL by the DLL's GUID and a hash of the class's
+  namespace and name, not by the script file's GUID. So the prefab copies are
+  rewritten to point at the DLLs, and a project that switches between the source
+  package and the DLLs loses its component references. Say so in the release notes.
+- Renaming or moving a component class to another namespace breaks references for
+  DLL users, just as a GUID change does for source users.
+- Runtime code can't use `#if UNITY_EDITOR`, because one Runtime DLL serves the
+  Editor and every player. The build stops if it finds any.
 
 ### Choosing the version
 

@@ -11,6 +11,7 @@ touches is a mirror of it. Run from anywhere in the repository:
     python3 Tools/release.py 2.1.0              # rewrite the files
     python3 Tools/release.py 2.1.0 --dry-run    # show what would change
     python3 Tools/release.py 2.1.0 --commit     # rewrite, commit, and tag
+    python3 Tools/release.py 2.1.0 --unitypackage --dlls   # also build the downloads
 
 Pushing is always left to you:
 
@@ -158,6 +159,8 @@ def main():
                         help="release date as YYYY-MM-DD (defaults to today)")
     parser.add_argument("--unitypackage", action="store_true",
                         help="also build the .unitypackage for manual installs")
+    parser.add_argument("--dlls", action="store_true",
+                        help="also build the precompiled DLLs and their .unitypackage (Tools/build_dlls.py)")
     args = parser.parse_args()
 
     if not SEMVER.match(args.version):
@@ -247,6 +250,12 @@ def main():
         subprocess.run(
             [sys.executable, "Tools/build_unitypackage.py"], check=True
         )
+
+    if args.dlls:
+        print()
+        # Also after the bump, so the DLLs carry the new version (CLATRVersion and
+        # the assembly version) and land in Build/DLL/<new version>/.
+        subprocess.run([sys.executable, "Tools/build_dlls.py"], check=True)
 
     if not args.commit:
         print(

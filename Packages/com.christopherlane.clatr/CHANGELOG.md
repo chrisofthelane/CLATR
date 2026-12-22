@@ -55,6 +55,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `VolumeControlVariable.Decibels`, for getting and setting the volume in dB.
+- `Tools/build_dlls.py` builds precompiled `CLATR.Runtime.dll` and
+  `CLATR.Editor.dll`, with their doc-comment `.xml` files, the prefabs and a
+  `.unitypackage`. `Tools/release.py --dlls` runs it as part of a release.
 - `SimpleSampler` and `LayeredOneShotSampler` play sampler zones set to
   OneShotOnStop when they are stopped. `SimpleSampler` has one AudioSource, so its
   stop clip replaces the current note at the stop time. A `SimpleSampler` whose
@@ -81,6 +84,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Samplers
 
+- The `BasicPolySamplerVoice` and `MusicChannelPrefab` prefabs had two missing
+  scripts each: their volume envelope (`AHDSRAudioEnvelope`) and its envelope data
+  (`AHDSREnvelopeDataComponent`) pointed at old script IDs. They now point at the
+  current scripts, with their saved settings intact.
 - `SimpleSampler` played reversed notes from the wrong end of the clip, because
   the start position was computed before the playback direction was known.
 - `SimpleSampler` notes that were scheduled to stop and then retriggered with
