@@ -32,7 +32,9 @@ namespace CLATR
         /// </summary>
 		public enum AmplitudeMode 
 		{
+		    /// <summary>The largest absolute sample value in the buffer.</summary>
 		    Peak,
+            /// <summary>The mean of the absolute sample values in the buffer.</summary>
             Average
 		}
 

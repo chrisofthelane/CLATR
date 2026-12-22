@@ -10,6 +10,9 @@ using Random = UnityEngine.Random;
 
 namespace CLATR
 {
+    /// <summary>
+    /// Plays layered one-shot sounds from a <see cref="LayeredOneShotAsset"/>: each play fires every layer at once (each with its own volume and delay), choosing clips by intensity. Intensity can come from the play volume. Sounds are one-shots: they can't loop or start mid-clip, and they play to the end unless the sampler is stopped. A stop cuts every sound on the AudioSource (OneShotOnStart zones included), then plays each layer's zones that are set to play on stop.
+    /// </summary>
     [AddComponentMenu("CLATR/Samplers/Layered OneShot Sampler")]
     [DefaultExecutionOrder(CLATRStatics.DefaultSamplerExecutionOrder)]
     public class LayeredOneShotSampler : SingleAudioSourceSampler
@@ -62,10 +65,22 @@ namespace CLATR
 	        }
 	        
 	        public List<LayerPlaybackData> GetAllValidClips(int intensity){
+		        return GetValidClips(intensity, playsOnStop: false);
+	        }
+
+	        //The clips of the zones in range that play on stop (OneShotOnStop).
+	        public List<LayerPlaybackData> GetAllValidStopClips(int intensity){
+		        return GetValidClips(intensity, playsOnStop: true);
+	        }
+
+	        private List<LayerPlaybackData> GetValidClips(int intensity, bool playsOnStop){
 		        var layersToReturn = new List<LayerPlaybackData>();
+		        //No zone map (SetupZoneMapLoaders already logged it): nothing to play.
+		        if (zoneLoaders == null) return layersToReturn;
 
 		        foreach (SimpleZoneSampleLoader zoneLoader in zoneLoaders) {
-			        if (zoneLoader.ZonePlaysOnPlay() && zoneLoader.ZoneAssignment().InRange(intensity)) {
+			        bool zoneFits = playsOnStop ? zoneLoader.ZonePlaysOnStop() : zoneLoader.ZonePlaysOnPlay();
+			        if (zoneFits && zoneLoader.ZoneAssignment().InRange(intensity)) {
 				        layersToReturn.Add(new LayerPlaybackData(zoneLoader.GetNextSample(),zoneLoader.GetZoneVolume()));
 			        }
 		        }
@@ -99,6 +114,7 @@ namespace CLATR
         }
         
         #region UnityEvents
+        /// <inheritdoc/>
         protected override void Awake(){
 	        _layerHandlers = new List<LayerHandler>();
 	        if (layersAsset != null) {
@@ -149,14 +165,20 @@ namespace CLATR
 
         #endregion
 
+        /// <summary>Switches to a different layered sound asset.</summary>
+        /// <param name="soundAsset">The asset whose layers to play.</param>
         public void SetSoundPalette(LayeredOneShotAsset soundAsset){
 	        layersAsset = soundAsset;
 	        SetupLayers();
         }
         
         /// <summary>
-        /// Plays at an explicit intensity (0-100). This intensity is used even when "set intensity from volume" is enabled.
+        /// Plays at an explicit intensity (0-100), which chooses the clips and layer volumes. This intensity is used even when "set intensity from volume" is on.
         /// </summary>
+        /// <param name="intensity">Intensity, 0 to 100.</param>
+        /// <param name="volumeScale">Volume multiplier, 0 to 1.</param>
+        /// <param name="pitchScale">Pitch multiplier (1 = unchanged).</param>
+        /// <param name="scheduledTime">DSP time to start at. 0, or a time already past, plays now.</param>
         public void Play(int intensity, float volumeScale = 1.0f, float pitchScale = 1.0f,
 	        double scheduledTime = 0){
 	        SetIntensity(intensity);
@@ -165,8 +187,14 @@ namespace CLATR
         }
         
         #region Implementing CLATRSampler
-        /// <remarks>All layers play as one-shots on a single AudioSource, so they share its pitch: a later play
-        /// (or a delayed layer starting) changes the pitch of one-shots that are still sounding.</remarks>
+        /// <summary>
+        /// Plays every layer once, choosing clips by the current intensity. If "set intensity from volume" is on, the intensity is first set from the note's volume.
+        /// </summary>
+        /// <param name="volumeScale">Volume multiplier, 0 to 1.</param>
+        /// <param name="pitchScale">Pitch multiplier (1 = unchanged).</param>
+        /// <param name="scheduledTime">DSP time to start at. 0, or a time already past, plays now.</param>
+        /// <param name="randomClipPosition">Not used: one-shots always start at the beginning.</param>
+        /// <remarks>All layers play as one-shots on a single AudioSource, so they share its pitch: a later play (or a delayed layer starting) changes the pitch of one-shots that are still sounding.</remarks>
         public override void Play(float volumeScale = 1.0f, float pitchScale = 1.0f, double scheduledTime = 0, bool randomClipPosition = false)
 		{
 			bool explicitIntensity = useExplicitIntensity;
@@ -254,11 +282,16 @@ namespace CLATR
 			samplerEventDispatcher.SendOnSamplerDidRequestPlay();
 		}
 
+        /// <summary>Not supported: one-shot sounds always start at the beginning of the clip. Does nothing.</summary>
+        /// <param name="min">Ignored.</param>
+        /// <param name="max">Ignored.</param>
         public override void SetStartPositionRange(float min, float max)
         {
 	        //Unsupported. One-shot sounds cannot be started mid-clip.
         }
         
+        /// <summary>Not supported: this sampler only plays one-shots. Passing true logs a warning.</summary>
+        /// <param name="loopState">Ignored.</param>
         public override void SetLoopMode(bool loopState)
         {
 	        if (loopState == true)
@@ -267,10 +300,17 @@ namespace CLATR
 	        }
         }
 
+        /// <summary>Always false: this sampler only plays one-shots.</summary>
+        /// <returns>False.</returns>
         public override bool GetLoopMode()
         {
 	        return false;
         }
+        /// <summary>
+        /// Stops all sounds playing on the AudioSource, now or at the scheduled time, then plays each layer's in-range zones that are set to play on stop (OneShotOnStop), with the last play's volume, pitch and intensity.
+        /// </summary>
+        /// <param name="scheduledTime">DSP time to stop at. 0, or a time already past, stops now.</param>
+        /// <param name="releaseTimeOverride">Not used: one-shots have no release.</param>
         public override void Stop(double scheduledTime = 0, float releaseTimeOverride = 0)
 		{
 			if (!isInitialized) {
@@ -299,11 +339,13 @@ namespace CLATR
 			else
 			{
 				StopNow();
+				PlayStopLayers();
 			}
 
 			samplerEventDispatcher.SendOnSamplerDidRequestStop();
 		}
 
+        /// <summary>Cancels a delayed stop that has not happened yet.</summary>
         public override void CancelPendingStopRequests(){
 	        if (scheduledStopCoroutine != null) {
 		        StopCoroutine(scheduledStopCoroutine);
@@ -311,6 +353,8 @@ namespace CLATR
 	        }
         }
 
+        /// <summary>Whether any sound is playing on the AudioSource.</summary>
+        /// <returns>True while a one-shot is sounding.</returns>
         public override bool IsPlaying()
 		{
 			return audioSource.isPlaying;
@@ -346,6 +390,34 @@ namespace CLATR
 	        yield return new WaitForSecondsRealtime(waitInSeconds);
 	        scheduledStopCoroutine = null;
 	        StopNow();
+	        PlayStopLayers();
+        }
+
+        //Plays every layer's in-range stop zones once, like Play does for the other zones. Called just after StopNow,
+        //so the delayed layers it schedules belong to the new stop generation and aren't cancelled by it.
+        private void PlayStopLayers()
+        {
+	        //Playback and coroutines need an active sampler.
+	        if (!isActiveAndEnabled || _layerHandlers == null) return;
+	        int intensity = intensityRating.Value;
+	        foreach (var layer in _layerHandlers)
+	        {
+		        var stopItems = layer.GetAllValidStopClips(intensity);
+		        if (stopItems.Count == 0) continue;
+		        //The last play's volume (with its modulators) and pitch, as no volume or pitch comes with a stop.
+		        var layerVolume = eventVolume * layer.GetVolume(intensity);
+		        var layerDelay = layer.GetDelay();
+		        foreach (var stopItem in stopItems)
+		        {
+			        if (stopItem.clip == null) continue;
+			        if (layerDelay > 0) {
+				        StartCoroutine(DelaySamplerPlay(layerDelay, stopItem.clip, stopItem.volume * layerVolume, eventPitch));
+			        } else {
+				        audioSource.pitch = eventPitch;
+				        audioSource.PlayOneShot(stopItem.clip, stopItem.volume * layerVolume);
+			        }
+		        }
+	        }
         }
 
         IEnumerator DelaySamplerPlay(float waitInSeconds, AudioClip clip, float volume, float pitch)

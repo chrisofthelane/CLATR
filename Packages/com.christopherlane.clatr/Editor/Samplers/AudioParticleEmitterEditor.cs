@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="AudioParticleEmitter"/>.</summary>
 [CustomEditor(typeof(AudioParticleEmitter))]
 [CanEditMultipleObjects]
 public class AudioParticleEmitterEditor : Editor
@@ -77,6 +78,7 @@ public class AudioParticleEmitterEditor : Editor
 		lifespanProp = serializedObject.FindProperty("lifespan");
 	}
        
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
 	{
 		serializedObject.Update();      

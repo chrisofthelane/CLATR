@@ -10,12 +10,13 @@ namespace CLATR
 {
 
 	// An envelope generator with an expected output of 0.0 - 1.0. 
+	/// <summary>
+	/// A simple attack, decay, sustain, release envelope for control values from 0 to 1, timed in real time. It does not update itself: call <see cref="UpdateEnvelope"/> regularly, for example from Update.
+	/// </summary>
 	public class ControlEnvelope
 	{
 
-        /// <summary>
-        /// The current value of the envelope.
-        /// </summary>
+		/// <summary>The envelope value after the last update. Same as <see cref="GetValue"/>.</summary>
 		[Range(0.0f, 1.0f)]
 		public float currentValue;
 
@@ -37,9 +38,7 @@ namespace CLATR
 		[Range(0.0f, 5.0f)]
 		public float decay;
 
-		/// <summary>
-        /// The sustain amount, as a percentage.
-        /// </summary>
+		/// <summary>The sustain level, 0 to 1. At 0 the envelope goes straight from decay to release.</summary>
 		[Range(0.0f, 1.0f)]
 		public float sustain;
 
@@ -49,18 +48,24 @@ namespace CLATR
 		[Range(0.0f, 5.0f)]
 		public float release;
 
-        /// <summary>
-        /// The value at the end of the release phase.
-        /// </summary>
+		/// <summary>
+		/// The value the release falls to. When the release ends, the envelope switches off and holds this value until it is started again.
+		/// </summary>
 		[Range(0.0f, 1.0f)]
 		public float releaseEndValue;
 
+		/// <summary>The stage the envelope is in.</summary>
 		public enum EnvelopeState
 		{
+			/// <summary>Not running. The value is 0 before the first start, and <see cref="releaseEndValue"/> after a release.</summary>
 			Off,
+			/// <summary>Rising from 0 to the peak.</summary>
 			Attack,
+			/// <summary>Falling from the peak to the sustain level.</summary>
 			Decay,
+			/// <summary>Holding the sustain level until <see cref="StopEnvelope"/>.</summary>
 			Sustain,
+			/// <summary>Falling to <see cref="releaseEndValue"/>, after which the envelope switches off and holds that value.</summary>
 			Release
 		};
 
@@ -74,6 +79,7 @@ namespace CLATR
 		float segmentTimeElapsed;
 		float segmentProgress;
 
+		/// <summary>Creates an envelope in the Off state.</summary>
 		public ControlEnvelope()
 		{
 			Init();
@@ -110,28 +116,23 @@ namespace CLATR
 			return state;
 		}
 
-        /// <summary>
-        /// Starts the envelope.
-        /// </summary>
+		/// <summary>Starts the attack from 0. Stages with a time of 0 are skipped.</summary>
 		public void StartEnvelope()
 		{
 			MoveToAttack();
 			UpdateEnvelope();
 		}
 
-        /// <summary>
-        /// Stops the envelope.
-        /// </summary>
+		/// <summary>Starts the release from the current value. With a release time of 0 the value goes straight to <see cref="releaseEndValue"/>.</summary>
 		public void StopEnvelope()
 		{
 			MoveToRelease();
 			UpdateEnvelope();
 		}
 
-        /// <summary>
-		/// Manually updates the envelope. 
-		/// <para>Updates are not automatic. If you want to update at frame rate, call this update function from the hosting MonoBehavior's Update call.</para>
-        /// </summary>
+		/// <summary>
+		/// Advances the envelope to the current time. Updates are not automatic: call this regularly, for example from the hosting MonoBehaviour's Update.
+		/// </summary>
 		public void UpdateEnvelope()
 		{
 			switch (state)
@@ -273,8 +274,10 @@ namespace CLATR
 
 		void MoveToOff()
 		{
+			//Off holds the level the release fell to (or would have, with no release time) rather than dropping to 0.
+			//Init, not this, is what resets the value to 0.
 			state = EnvelopeState.Off;
-			value = 0.0f;
+			value = releaseEndValue;
 		}
 
 	}

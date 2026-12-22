@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="MusicTransitionsAsset"/>.</summary>
 [CustomEditor(typeof(MusicTransitionsAsset))]
 public class MusicTransitionsAssetEditor : Editor
 {
@@ -26,6 +27,7 @@ public class MusicTransitionsAssetEditor : Editor
 		fadeDownTransitionClipsProp = serializedObject.FindProperty("fadeDownTransitionClips");
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
 	{
 		serializedObject.Update();

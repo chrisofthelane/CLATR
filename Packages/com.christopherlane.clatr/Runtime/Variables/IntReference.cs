@@ -8,15 +8,20 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// An int value that can come from a local value, a shared <see cref="IntVariable"/> asset, or a <see cref="IntProcessor"/> component, chosen in the Inspector. Lets components share and chain values without code.
+	/// </summary>
 	[System.Serializable]
 	public class IntReference : IPluggableVariable<int>
     {
+		/// <summary>Handler for <see cref="OnValueChanged"/>.</summary>
 		public delegate void ValueChanged();
         /// <summary>
-        /// Event that is raised when the value is changed.
+        /// Raised after <see cref="Value"/> is written through this reference. Changes made to the variable or processor directly do not raise it.
         /// </summary>
         public event ValueChanged OnValueChanged;
 
+		/// <summary>Where the value comes from.</summary>
 		public IntReferenceSelection intReferenceSelection;
                     
 		[SerializeField]
@@ -28,6 +33,9 @@ namespace CLATR
 		[SerializeField]
 		private int localInt;
 
+		/// <summary>
+		/// The value. Reading gets the local value, the variable's value or the processor's output; writing sets the local value, the variable's value or the processor's input.
+		/// </summary>
 		public int Value
 		{
 			get
@@ -66,11 +74,15 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>Sets the processor used when the selection is IntProcessor.</summary>
+		/// <param name="newIntProcessor">The processor.</param>
 		public void SetIntProcessor(IntProcessor newIntProcessor)
         {
             intProcessor = newIntProcessor;
         }
 
+		/// <summary>Sets the variable asset used when the selection is IntVariableAsset.</summary>
+		/// <param name="newIntVariable">The variable asset.</param>
 		public void SetIntVariable(IntVariable newIntVariable)
 		{
 			intVariable = newIntVariable;

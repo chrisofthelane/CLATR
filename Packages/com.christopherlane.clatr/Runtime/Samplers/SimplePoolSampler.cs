@@ -10,14 +10,25 @@ using UnityEngine.Profiling;
 
 namespace CLATR
 {
+    /// <summary>
+    /// A polyphonic sampler: chooses a clip for each play and plays it on the next voice of a <see cref="VoicePool"/>, so notes can overlap. Clips come from a fixed clip, a sampler zone or a zone map. Per-note variation comes from the voices' own sampler settings, or from this sampler's settings when <see cref="overridePrefabSettings"/> is on.
+    /// </summary>
 	[AddComponentMenu("CLATR/Samplers/Simple Pool Sampler")]
     [DefaultExecutionOrder(CLATRStatics.DefaultSamplerExecutionOrder)]
     public class SimplePoolSampler : CLATRSampler
     {
+        /// <summary>Where the sampler gets the clip for each play.</summary>
         public enum ClipSource
         {
+            /// <summary>The <see cref="audioClip"/> field.</summary>
             AudioClip,
+            /// <summary>
+            /// The next sample from a single <see cref="CLATR.SamplerZone"/>, with that zone's volume, pitch and loop settings.
+            /// </summary>
             SamplerZone,
+            /// <summary>
+            /// The zone in a <see cref="CLATR.SamplerZoneMap"/> whose range covers the current zone control value (see <see cref="zoneControlSource"/>). Zones set to play on stop play when the sampler is stopped.
+            /// </summary>
             ZoneMap
         }
         
@@ -27,6 +38,7 @@ namespace CLATR
         
         #region ClipSource variables  
         
+        /// <summary>The clip to play when the clip source is AudioClip.</summary>
         [SerializeField] public AudioClip audioClip;
         
         [SerializeField] private SamplerZone samplerZone;
@@ -38,16 +50,25 @@ namespace CLATR
         [SerializeField] 
         private SamplerZoneMap zoneMap;
 
+        /// <summary>What decides which zone of a zone map plays.</summary>
         public enum ZoneControlSource
         {
+            /// <summary>The value of <see cref="zoneRangeIntReference"/>.</summary>
             IntReference,
+            /// <summary>The intensity rating set with <see cref="CLATRSampler.SetIntensity"/>.</summary>
             Intensity,
+            /// <summary>The note's volume scale, mapped to a zone range by the volume zone range filter.</summary>
             FromVolume,
+            /// <summary>The note's pitch scale, mapped to a zone range by the pitch zone range filter.</summary>
             FromPitch
         }
 
+        /// <summary>
+        /// What decides which zone of the zone map plays (only used when the clip source is ZoneMap).
+        /// </summary>
         public ZoneControlSource zoneControlSource;
 
+        /// <summary>The value that picks a zone when <see cref="zoneControlSource"/> is IntReference.</summary>
         public IntReference zoneRangeIntReference;
 
         [SerializeField]
@@ -61,15 +82,18 @@ namespace CLATR
         #endregion
         
         /// <summary>
-        /// Change the current AudioClip used when in AudioClip source mode. Note: Does not change to this mode automatically.
+        /// The clip played when the clip source is AudioClip. Setting it does not change the clip source.
         /// </summary>
         public AudioClip AudioClip { get { return audioClip; }  set { audioClip = value;}}
         
         /// <summary>
-        /// Change the current SamplerZone used when in SamplerZone source mode. Note: Does not change to this mode automatically.
+        /// The sampler zone played when the clip source is SamplerZone. Setting it does not change the clip source.
         /// </summary>
         public SamplerZone SamplerZone { get { return samplerZone; }  set { samplerZone = value; SetupSingleZoneCycler(); }}
 
+        /// <summary>
+        /// The zone map used when the clip source is ZoneMap. Setting it does not change the clip source.
+        /// </summary>
         public SamplerZoneMap SamplerZoneMap
         {
             get { return zoneMap; }
@@ -83,8 +107,8 @@ namespace CLATR
             }
         }
 
-        /// <summary>
-            /// Whether to override the prefab's Sampler settings with custom ones.
+            /// <summary>
+            /// If true, this sampler's settings (base volume and pitch, variation, reverse chance, start position and delay) are pushed to every voice, replacing the voice prefab's own settings.
             /// </summary>
             public bool overridePrefabSettings;
 
@@ -92,12 +116,12 @@ namespace CLATR
         private VoicePool voicePool;
         
         /// <summary>
-        /// If overriding prefab settings: Set the minimum file start position (in %) of all voices.
+        /// When overriding prefab settings: the earliest start point in the clip for every voice, as a fraction of its length (0 = start, 1 = end).
         /// </summary>
         [Range(0.0f, 1.0f)]
         public float minStartPosition;
         /// <summary>
-        /// If overriding prefab settings: Set the maximum file start position (in %) of all voices.
+        /// When overriding prefab settings: the latest start point in the clip for every voice, as a fraction of its length (0 = start, 1 = end).
         /// </summary>
         [Range(0.0f, 1.0f)]
         public float maxStartPosition;
@@ -113,14 +137,23 @@ namespace CLATR
         float pan = 0.0f;
         bool panOverride = false;
 
+        /// <summary>Where each voice plays.</summary>
         public enum PlayLocation
         {
+            /// <summary>In place, under the voice pool.</summary>
             Pool,
+            /// <summary>Attached to the object set with <see cref="SetEmitterObject"/>, following it.</summary>
             EmittingObject,
+            /// <summary>At the position set with <see cref="SetWorldPositionEmitter"/>.</summary>
             WorldPosition,
+            /// <summary>
+            /// At this sampler's position when the note starts (it does not follow the sampler afterwards).
+            /// </summary>
             SamplerPosition,
+            /// <summary>Attached to this sampler's GameObject, following it.</summary>
             SamplerObject
         }
+        /// <summary>Where each voice plays.</summary>
         public PlayLocation playLocation;
 
         GameObject emitterObject;
@@ -187,18 +220,22 @@ namespace CLATR
             }
         }
         
+        /// <summary>Sets the object voices attach to when <see cref="playLocation"/> is EmittingObject.</summary>
+        /// <param name="emitter">The object to follow. If null, voices play in place under the pool.</param>
         public void SetEmitterObject(GameObject emitter)
         {
             emitterObject = emitter;
         }
 
+        /// <summary>Sets where voices play when <see cref="playLocation"/> is WorldPosition.</summary>
+        /// <param name="newWorldPosition">The world position to play at.</param>
         public void SetWorldPositionEmitter(Vector3 newWorldPosition)
         {
             worldPositionEmitter = newWorldPosition;
         }
 
         /// <summary>
-        /// Push this Samplers settings down to the subsampler voices that make up the Sampler2D. Typically, this should only be called when the "override prefab settings" option is enabled.
+        /// Copies this sampler's settings to every voice in the pool. New voices get them automatically while <see cref="overridePrefabSettings"/> is on; call this after changing settings directly.
         /// </summary>
         public void PushSettingsToSubSamplers()
         {
@@ -247,6 +284,8 @@ namespace CLATR
         }
 
         #region Implementing ISampler      
+        /// <summary>Whether any voice in the pool is playing.</summary>
+        /// <returns>True if at least one voice is playing.</returns>
         public override bool IsPlaying()
         {
             if (voicePool != null)
@@ -259,22 +298,31 @@ namespace CLATR
             }         
         }
 
+        /// <summary>Sets the clip for the next play only, instead of choosing one from the clip source.</summary>
+        /// <param name="clip">The clip to play next.</param>
         public override void LoadClip(AudioClip clip)
         {
             clipOverride = clip;
         }
 
         //TODO: Implement loop state changes / feedback
+        /// <summary>
+        /// Sets whether new notes loop. Zones with their own loop setting override this when they play.
+        /// </summary>
+        /// <param name="loopState">True to loop new notes.</param>
         public override void SetLoopMode(bool loopState)
         {
             looping = loopState;         
         }
 
+        /// <summary>Whether new notes loop.</summary>
+        /// <returns>True if new notes loop.</returns>
         public override bool GetLoopMode()
         {
             return looping;
         }
 
+		/// <inheritdoc/>
 		public override void Play(float volumeScale = 1.0f, float pitchScale = 1.0f, double scheduledTime = 0, bool randomClipPosition = false)
 		{
             if (!isInitialized) {
@@ -305,6 +353,7 @@ namespace CLATR
             {
                 clipToPlay = clipOverride;
                 clipOverride = null;
+                clipPlaysToEnd = false;
             }
             else
             {
@@ -330,17 +379,26 @@ namespace CLATR
                 if (nextVoice != null) nextVoice.Sampler().SetPanPosition(pan);
             }
             
-			PlayVoice(currentScheduledStart, randomClipPosition: randomClipPosition);
+			PlayVoiceWithLoopMode(currentScheduledStart, GetLoopMode(), randomClipPosition, clipPlaysToEnd);
                      
 		}
 
-		private void PlayVoice(double scheduledTime, bool randomClipPosition = false)
-		{
-			PlayVoiceWithLoopMode(scheduledTime, GetLoopMode(), randomClipPosition);
-		}
+		//Voices whose current note comes from a OneShotOnStart zone. Stop leaves them playing to their end.
+		readonly HashSet<VoicePoolVoice> voicesPlayingToEnd = new HashSet<VoicePoolVoice>();
 
-		private void PlayVoiceWithLoopMode(double scheduledTime, bool looping, bool randomClipPosition)
+		//Whether the clip chosen by the last UpdateClipToPlay comes from a OneShotOnStart zone.
+		bool clipPlaysToEnd;
+
+		private void PlayVoiceWithLoopMode(double scheduledTime, bool looping, bool randomClipPosition, bool playsToEnd)
 		{
+            //Note which voice this is before the pool moves on to the next one. A reused voice drops its old note's setting.
+            VoicePoolVoice playingVoice = voicePool.GetNextVoice();
+            if (playingVoice != null)
+            {
+                if (playsToEnd) voicesPlayingToEnd.Add(playingVoice);
+                else voicesPlayingToEnd.Remove(playingVoice);
+            }
+
             switch (playLocation)
 			{
 				case PlayLocation.Pool:
@@ -363,6 +421,11 @@ namespace CLATR
 			samplerEventDispatcher.SendOnSamplerDidRequestPlay();
 		}
 
+		/// <summary>
+		/// Stops every playing voice, except notes from OneShotOnStart zones, which play to their end. If the current zone is set to play on stop, its clip plays as a one-shot on the next voice at the stop time.
+		/// </summary>
+		/// <param name="scheduledTime">DSP time to stop at. 0, or a time already past, stops now.</param>
+		/// <param name="releaseTimeOverride">Release time in seconds for this stop only. 0 uses each voice's envelope release.</param>
 		public override void Stop(double scheduledTime = 0, float releaseTimeOverride = 0)
         {
             if (!isInitialized) {
@@ -397,14 +460,17 @@ namespace CLATR
 				//Stop clips are one-shots: don't let the voice inherit the play zone's looping.
 				if (hasStopClip)
 				{
-					PlayVoiceWithLoopMode(currentScheduledStop, looping: false, randomClipPosition: false);
+					PlayVoiceWithLoopMode(currentScheduledStop, looping: false, randomClipPosition: false, playsToEnd: false);
 				}
 				samplerEventDispatcher.SendOnSamplerDidRequestStop();
             }
 			else
 			{
 				RecordPlayingVoicesBeingStopped();
-				voicePool.StopAllVoices(currentScheduledStop, releaseTimeOverride);
+				foreach (var voice in voicesStoppedByLastStop)
+				{
+					voice.Stop(currentScheduledStop, releaseTimeOverride);
+				}
 				samplerEventDispatcher.SendOnSamplerDidRequestStop();
 			}
         }
@@ -413,21 +479,29 @@ namespace CLATR
         //were released earlier on purpose.
         readonly List<VoicePoolVoice> voicesStoppedByLastStop = new List<VoicePoolVoice>();
 
+        //Also decides which voices a stop stops: every playing voice except the one given and those playing to their end.
         void RecordPlayingVoicesBeingStopped(VoicePoolVoice except = null)
         {
             voicesStoppedByLastStop.Clear();
+            voicesPlayingToEnd.RemoveWhere(voice => voice.IsDestroyed());
             foreach (var voice in voicePool.Voices())
             {
-                if (voice != except && voice.IsPlaying()) voicesStoppedByLastStop.Add(voice);
+                if (voice != except && voice.IsPlaying() && !voicesPlayingToEnd.Contains(voice)) voicesStoppedByLastStop.Add(voice);
             }
         }
 
+        /// <summary>Sets the stereo pan for each new note, overriding the voices' own pan from then on.</summary>
+        /// <param name="panning">Pan position, from -1 (fully left) through 0 (center) to 1 (fully right).</param>
         public override void SetPanPosition(float panning)
         {
             pan = panning;
             panOverride = true;
         }
 
+        /// <summary>
+        /// Sets the base pitch. Only passed on to the voices when <see cref="overridePrefabSettings"/> is on; otherwise each voice keeps its prefab setting.
+        /// </summary>
+        /// <param name="pitch">The base pitch multiplier.</param>
         public override void SetMasterPitch(float pitch)
         {
             masterPitch = pitch;
@@ -443,6 +517,10 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Sets the base volume. Only passed on to the voices when <see cref="overridePrefabSettings"/> is on; otherwise each voice keeps its prefab setting.
+        /// </summary>
+        /// <param name="volume">The base volume, 0 to 1.</param>
         public override void SetMasterVolume(float volume)
         {
             masterVolume = volume;
@@ -458,6 +536,10 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Sets the random pitch variation per note. Only passed on to the voices when <see cref="overridePrefabSettings"/> is on; otherwise each voice keeps its prefab setting.
+        /// </summary>
+        /// <param name="amount">Variation amount, 0 to 1.</param>
         public override void SetPitchVariation(float amount)
         {
             randomPitch = amount;
@@ -473,6 +555,10 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Sets the chance a note plays in reverse. Only passed on to the voices when <see cref="overridePrefabSettings"/> is on; otherwise each voice keeps its prefab setting.
+        /// </summary>
+        /// <param name="chance">Chance, 0 to 1.</param>
         public override void SetReverseChance(float chance)
         {
             reverseChance = chance;
@@ -488,6 +574,11 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Sets the range of start points in the clip, as fractions of its length. Only passed on to the voices when <see cref="overridePrefabSettings"/> is on; otherwise each voice keeps its prefab setting.
+        /// </summary>
+        /// <param name="min">Earliest start, 0 to 1.</param>
+        /// <param name="max">Latest start, 0 to 1.</param>
         public override void SetStartPositionRange(float min, float max)
         {
             minStartPosition = min;
@@ -504,6 +595,11 @@ namespace CLATR
             }
         }
 
+		/// <summary>
+		/// Sets the random start delay range. Only passed on to the voices when <see cref="overridePrefabSettings"/> is on; otherwise each voice keeps its prefab setting.
+		/// </summary>
+		/// <param name="min">Minimum delay in seconds.</param>
+		/// <param name="max">Maximum delay in seconds.</param>
 		public override void SetStartDelayRange(float min, float max)
         {
 			minStartDelay = min;
@@ -520,6 +616,10 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Sets the random volume variation per note. Only passed on to the voices when <see cref="overridePrefabSettings"/> is on; otherwise each voice keeps its prefab setting.
+        /// </summary>
+        /// <param name="amount">Variation amount, 0 to 1.</param>
         public override void SetVolumeVariation(float amount)
         {
             randomVolume = amount;
@@ -535,6 +635,10 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Registers an event-rate pitch modulator with every voice in the pool, including voices created later.
+        /// </summary>
+        /// <param name="modulator">The modulator to register.</param>
         public override void RegisterEventPitchModulator(CLATRModulator<float> modulator)
         {
             //The pool remembers registered modulators, so this also works before the pool has built its voices.
@@ -544,6 +648,10 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Registers a continuous pitch modulator with every voice in the pool, including voices created later.
+        /// </summary>
+        /// <param name="modulator">The modulator to register.</param>
         public override void RegisterPitchModulator(CLATRModulator<float> modulator)
         {
             //The pool remembers registered modulators, so this also works before the pool has built its voices.
@@ -553,6 +661,10 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Registers a continuous volume modulator with every voice in the pool, including voices created later.
+        /// </summary>
+        /// <param name="modulator">The modulator to register.</param>
         public override void RegisterVolumeModulator(CLATRModulator<float> modulator)
         {
             //The pool remembers registered modulators, so this also works before the pool has built its voices.
@@ -562,6 +674,8 @@ namespace CLATR
             }
         }
 
+        /// <summary>Removes an event-rate pitch modulator from every voice in the pool.</summary>
+        /// <param name="modulator">The modulator to remove.</param>
         public override void UnregisterEventPitchModulator(CLATRModulator<float> modulator)
         {
             //The pool remembers registered modulators, so this also works before the pool has built its voices.
@@ -571,6 +685,8 @@ namespace CLATR
             }
         }
 
+        /// <summary>Removes a continuous pitch modulator from every voice in the pool.</summary>
+        /// <param name="modulator">The modulator to remove.</param>
         public override void UnregisterPitchModulator(CLATRModulator<float> modulator)
         {
             //The pool remembers registered modulators, so this also works before the pool has built its voices.
@@ -580,6 +696,8 @@ namespace CLATR
             }
         }
 
+        /// <summary>Removes a continuous volume modulator from every voice in the pool.</summary>
+        /// <param name="modulator">The modulator to remove.</param>
         public override void UnregisterVolumeModulator(CLATRModulator<float> modulator)
         {
             //The pool remembers registered modulators, so this also works before the pool has built its voices.
@@ -589,6 +707,9 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Takes back the most recent stop for the voices it stopped (voices released earlier stay released).
+        /// </summary>
         public override void CancelPendingStopRequests(){
             //Only the voices the last Stop stopped: reviving every voice would bring back notes released earlier.
             foreach (var voice in voicesStoppedByLastStop)
@@ -598,12 +719,18 @@ namespace CLATR
             voicesStoppedByLastStop.Clear();
         }
 
+        /// <inheritdoc/>
         public override GameObject GetGameObject()
         {
             return gameObject;
         }
         #endregion
 
+        /// <summary>
+        /// Switches to a different voice pool. If <see cref="overridePrefabSettings"/> is on, this sampler's settings are pushed to the new pool's voices.
+        /// </summary>
+        /// <param name="pool">The pool to play on.</param>
+        /// <param name="stopCurrentPool">If true, stop the current pool's voices first.</param>
         public void SetVoicePool(VoicePool pool, bool stopCurrentPool = true)
         {
             if (stopCurrentPool)
@@ -616,11 +743,15 @@ namespace CLATR
             if (overridePrefabSettings) PushSettingsToSubSamplers();
         }
 
+        /// <summary>Whether a voice pool is assigned.</summary>
+        /// <returns>True if the sampler has a pool to play on.</returns>
         public bool VoicePoolExists()
         {
             return (voicePool != null);
         }
 
+        /// <summary>The voice the next play will use.</summary>
+        /// <returns>The voice, or null if there is no pool or it has no voices.</returns>
         public VoicePoolVoice GetNextPoolVoice()
         {
             return voicePool != null ? voicePool.GetNextVoice() : null;
@@ -656,19 +787,23 @@ namespace CLATR
             {
                 case ClipSource.AudioClip:
                     clipToPlay = audioClip;
+                    clipPlaysToEnd = false;
                     break;
                 case ClipSource.SamplerZone:
                     clipToPlay = null;
+                    clipPlaysToEnd = false;
                     if (samplerZone == null || samplerZone.samples == null || samplerZone.samples.Count == 0) break;
                     if (samplerZoneCycler == null) SetupSingleZoneCycler();
                     clipToPlay = samplerZone.samples[samplerZoneCycler.GetNext()];
                     pitchScale *= samplerZone.zonePitch;
                     volumeScale *= samplerZone.zoneVolume;
                     SetLoopMode(samplerZone.IsLooping());
+                    clipPlaysToEnd = samplerZone.IsOneShotOnStart();
                     break;
                 case ClipSource.ZoneMap:
                     //Clear first: if no zone covers the current range, nothing should play (rather than the previous clip).
                     clipToPlay = null;
+                    clipPlaysToEnd = false;
                     if (zoneMap == null) break;
                     if (zoneLoaders == null) SetupZoneMapLoaders();
                     UpdateCurrentZoneRangeValue(volumeScale, pitchScale);
@@ -680,6 +815,7 @@ namespace CLATR
                             pitchScale *= zoneLoader.GetZonePitch();
                             volumeScale *= zoneLoader.GetZoneVolume();
                             SetLoopMode(zoneLoader.GetZoneLooping());
+                            clipPlaysToEnd = zoneLoader.ZoneIsOneShotOnStart();
                             break;
                         }
                     }

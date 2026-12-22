@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Draws <see cref="RangedAHDSREnvelopeData"/> fields in the Inspector.</summary>
 [CustomPropertyDrawer(typeof(RangedAHDSREnvelopeData))]
 public class RangedAHDSREnvelopeDataDrawer : PropertyDrawer
 {
@@ -18,6 +19,7 @@ public class RangedAHDSREnvelopeDataDrawer : PropertyDrawer
     Rect startingPosition;
     float numberOfPropertyLines = 1f;
 
+    /// <inheritdoc/>
     public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
     {
         lineNumber = 0f;
@@ -166,6 +168,7 @@ public class RangedAHDSREnvelopeDataDrawer : PropertyDrawer
 	    return property.serializedObject.FindProperty(siblingPath);
     }
 
+    /// <inheritdoc/>
     public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
     {
 		return ((EditorGUIUtility.singleLineHeight + EditorGUIUtility.standardVerticalSpacing) * numberOfPropertyLines);

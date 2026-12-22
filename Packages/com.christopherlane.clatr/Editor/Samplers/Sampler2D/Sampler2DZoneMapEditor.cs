@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="Sampler2DZoneMap"/>.</summary>
 [CustomEditor(typeof(Sampler2DZoneMap))]
 public class Sampler2DZoneMapEditor : Editor
 {
@@ -20,6 +21,7 @@ public class Sampler2DZoneMapEditor : Editor
 		//showZoneDetailsProp = serializedObject.FindProperty("showZoneDetails");
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
 	{
 		serializedObject.Update();

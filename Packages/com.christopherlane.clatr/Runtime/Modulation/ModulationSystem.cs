@@ -8,8 +8,12 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// A modulation source: a value that other components read, with an event raised when it changes.
+	/// </summary>
 	public abstract class CLATRModulator<T>
 	{
+		/// <summary>Signature of <see cref="OnValueChanged"/>.</summary>
 		public delegate void ValueChanged();
         /// <summary>
         /// Event that is raised when this modulator's value is changed.
@@ -28,6 +32,7 @@ namespace CLATR
         /// <param name="newValue">The new value.</param>
 		public abstract void SetValue(T newValue);
         
+		/// <summary>Raises <see cref="OnValueChanged"/>. Subclasses call this when the value changes.</summary>
 		protected void RaiseValueChangedEvent()
 		{
 			if (OnValueChanged != null)
@@ -37,6 +42,9 @@ namespace CLATR
 		}
 	}
 
+	/// <summary>
+	/// A float modulation source. Starts at 1 (no change), since destinations multiply their modulators together.
+	/// </summary>
 	public class FloatModulator : CLATRModulator<float>
 	{        
 		float value = 1.0f;
@@ -66,6 +74,9 @@ namespace CLATR
 		}
 	}
 
+	/// <summary>
+	/// Combines any number of float modulators into one value by multiplying them together. The product is cached and only recalculated after a modulator changes.
+	/// </summary>
 	public class FloatModulationDestination
 	{      
 		float currentModulationAmount;

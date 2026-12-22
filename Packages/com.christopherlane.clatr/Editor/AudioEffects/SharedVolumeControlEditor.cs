@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 
+/// <summary>Custom Inspector for <see cref="CLATR.SharedVolumeControl"/>.</summary>
 [CustomEditor(typeof(CLATR.SharedVolumeControl))]
 [CanEditMultipleObjects]
 public class SharedVolumeControlEditor : Editor
@@ -26,6 +27,7 @@ public class SharedVolumeControlEditor : Editor
 		volumeControlMethodProp = serializedObject.FindProperty("volumeControlMethod");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
         serializedObject.Update();
@@ -50,7 +52,7 @@ public class SharedVolumeControlEditor : Editor
             EditorGUI.indentLevel--;
         }
 
-		CLATR.CLATREditorTools.ShowArrayWithRemovableItems(volumeSourcesProp, "Volume Sources", "Source", alwaysShow: true, showItemLabels: false);
+		CLATR.CLATREditorTools.ShowArrayWithRemovableItems(volumeSourcesProp, "Source", alwaysShow: true, showItemLabels: false);
         
         EditorGUILayout.Space();
         serializedObject.ApplyModifiedProperties();

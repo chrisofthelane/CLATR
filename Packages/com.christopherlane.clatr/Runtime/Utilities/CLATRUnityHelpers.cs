@@ -8,8 +8,16 @@ using UnityEngine;
 
 namespace CLATR
 {
+    /// <summary>Helpers for working with Unity components.</summary>
     public class CLATRUnityHelpers
     {
+        /// <summary>
+        /// <para>Copies an AudioSource's settings, including its custom curves and mixer output, onto another AudioSource.</para>
+        /// <para>Also copies the GameObject tag and the enabled state.</para>
+        /// </summary>
+        /// <param name="original">The AudioSource to copy from.</param>
+        /// <param name="destination">The AudioSource to copy to. Its GameObject's tag is changed to match.</param>
+        /// <param name="copyClip">If true, the clip is copied too.</param>
         public static void CopyAudioSourceSettings(AudioSource original, AudioSource destination, bool copyClip = false)
         {
             destination.bypassEffects = original.bypassEffects;

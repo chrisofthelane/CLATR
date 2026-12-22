@@ -6,6 +6,7 @@ using UnityEngine;
 
 namespace CLATR
 {
+    /// <summary>Shows a serialized field in the Inspector as read-only.</summary>
     public class CLATRShowOnlyAttribute : PropertyAttribute
     {
     

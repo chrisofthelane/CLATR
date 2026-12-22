@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {   
+	/// <summary>
+	/// Plays the transition clips of a <see cref="MusicTransitionsAsset"/> (start, stop, fade up and fade down) through a sampler. Each kind picks its next clip using the asset's <see cref="MusicTransitionsAsset.cycleMode"/>. Uses the assigned sampler, or finds one nearby.
+	/// </summary>
 	[AddComponentMenu("CLATR/Music/Music Transitions Player")]
 	[System.Serializable]
 	public class MusicTransitionsPlayer : MonoBehaviour
@@ -58,10 +61,11 @@ namespace CLATR
 
 		void SetupClipCyclers()
 		{         
-			startTransitionClipCycler = CycleModeFactory.CreateIntCycle(CycleMode.Cycle);
-			stopTransitionClipCycler = CycleModeFactory.CreateIntCycle(CycleMode.Cycle);
-			fadeUpTransitionClipCycler = CycleModeFactory.CreateIntCycle(CycleMode.Cycle);
-			fadeDownTransitionClipCycler = CycleModeFactory.CreateIntCycle(CycleMode.Cycle);
+			CycleMode cycleMode = transitionsData.cycleMode;
+			startTransitionClipCycler = CycleModeFactory.CreateIntCycle(cycleMode);
+			stopTransitionClipCycler = CycleModeFactory.CreateIntCycle(cycleMode);
+			fadeUpTransitionClipCycler = CycleModeFactory.CreateIntCycle(cycleMode);
+			fadeDownTransitionClipCycler = CycleModeFactory.CreateIntCycle(cycleMode);
 
 			startTransitionClipCycler.Init(transitionsData.startTransitionClips.Length);
 			stopTransitionClipCycler.Init(transitionsData.stopTransitionClips.Length);
@@ -69,11 +73,9 @@ namespace CLATR
 			fadeDownTransitionClipCycler.Init(transitionsData.fadeDownTransitionClips.Length);
 		}
 
-        /// <summary>
-		/// <para>Triggers a start transition if there is one to play.</para>      
-		/// <para>Will handle loading the correct next transition clip if there are multiple.</para>
-		/// </summary>
-        /// <param name="volume">The volume to play the transition at.</param>
+		/// <summary>Plays the next start transition clip, if the transitions asset has any.</summary>
+		/// <param name="volume">Volume to play the clip at.</param>
+		/// <param name="scheduledTime">DSP time to play at; 0 or a past time means now.</param>
 		public void PlayStartTransition(float volume = 1.0f, double scheduledTime = 0)
 		{
 			if (sampler != null && transitionsData != null && transitionsData.startTransitionClips.Length > 0)
@@ -88,11 +90,9 @@ namespace CLATR
 			}
 		}
 
-        /// <summary>
-		/// <para>Triggers a stop transition if there is one to play.</para>      
-		/// <para>Will handle loading the correct next transition clip if there are multiple.</para>
-		/// </summary>
-        /// <param name="volume">The volume to play the transition at.</param>
+		/// <summary>Plays the next stop transition clip, if the transitions asset has any.</summary>
+		/// <param name="volume">Volume to play the clip at.</param>
+		/// <param name="scheduledTime">DSP time to play at; 0 or a past time means now.</param>
 		public void PlayStopTransition(float volume = 1.0f, double scheduledTime = 0)
         {
 			if (sampler != null && transitionsData != null && transitionsData.stopTransitionClips.Length > 0)
@@ -107,11 +107,9 @@ namespace CLATR
 			}
         }
 
-		/// <summary>
-		/// <para>Triggers a Fade Up transition if there is one to play.</para>      
-		/// <para>Will handle loading the correct next transition clip if there are multiple.</para>
-		/// </summary>
-        /// <param name="volume">The volume to play the transition at.</param>
+		/// <summary>Plays the next fade-up transition clip, if the transitions asset has any.</summary>
+		/// <param name="volume">Volume to play the clip at.</param>
+		/// <param name="scheduledTime">DSP time to play at; 0 or a past time means now.</param>
 		public void PlayFadeUpTransition(float volume = 1.0f, double scheduledTime = 0)
         {
 			if (sampler != null && transitionsData != null && transitionsData.fadeUpTransitionClips.Length > 0)
@@ -126,11 +124,9 @@ namespace CLATR
 			}
 		}
 
-		/// <summary>
-		/// <para>Triggers a Fade Down transition if there is one to play.</para>      
-		/// <para>Will handle loading the correct next transition clip if there are multiple.</para>
-		/// </summary>
-        /// <param name="volume">The volume to play the transition at.</param>
+		/// <summary>Plays the next fade-down transition clip, if the transitions asset has any.</summary>
+		/// <param name="volume">Volume to play the clip at.</param>
+		/// <param name="scheduledTime">DSP time to play at; 0 or a past time means now.</param>
 		public void PlayFadeDownTransition(float volume = 1.0f, double scheduledTime = 0)
         {
 			if (sampler != null && transitionsData != null && transitionsData.fadeDownTransitionClips.Length > 0)

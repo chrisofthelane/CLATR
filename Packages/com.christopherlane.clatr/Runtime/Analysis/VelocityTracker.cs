@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Tracks an object's velocity and keeps a moving average of its speed, for triggers and modulators that respond to movement. Reads a Rigidbody, or a vector you supply with <see cref="SetVelocityVector"/>.
+	/// </summary>
 	[AddComponentMenu("CLATR/Analysis/Velocity Tracker")]
 	public class VelocityTracker : MonoBehaviour
 	{
@@ -19,9 +22,12 @@ namespace CLATR
         [TextArea]
         private string implementationNotes;
 
+		/// <summary>Where the velocity comes from.</summary>
 		public enum VelocitySource
 		{
+			/// <summary>The linear velocity of <see cref="trackedRigidbody"/>.</summary>
 			Rigidbody,
+			/// <summary>A vector set with <see cref="SetVelocityVector"/>, for objects without a Rigidbody.</summary>
 			Vector
 		}
 

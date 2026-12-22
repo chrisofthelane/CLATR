@@ -36,18 +36,21 @@ namespace CLATR
 	 * Settings in the AudioSource are still respected, such as Loop, Play On Awake, and spatializer settings.
 	 */
 
+	/// <summary>
+	/// A single-voice sampler. Each play picks a clip (from the AudioSource, a fixed clip, a sampler zone or a zone map), applies per-note volume, pitch, reverse and start variation, and can drive an AHDSR volume envelope. A new play replaces the current note unless legato is on.
+	/// </summary>
 	[AddComponentMenu("CLATR/Samplers/Simple Sampler")]
 	[DefaultExecutionOrder(CLATRStatics.DefaultSamplerExecutionOrder)]
 	public class SimpleSampler : SingleAudioSourceSampler
 	{
 		/// <summary>
-		/// Set the minimum file start position (in %)
+		/// The earliest point in the clip a note can start from, as a fraction of its length (0 = the start, 1 = the end). Each note starts at a random point between this and <see cref="maxStartPosition"/>.
 		/// </summary>
 		[Range(0.0f, 1.0f)]
 		public float minStartPosition;
 
 		/// <summary>
-		/// Set the maximum file start position (in %)
+		/// The latest point in the clip a note can start from, as a fraction of its length (0 = the start, 1 = the end).
 		/// </summary>
 		[Range(0.0f, 1.0f)]
 		public float maxStartPosition;
@@ -57,34 +60,63 @@ namespace CLATR
         /// </summary>
         public bool syncClipPositionToScheduledTime;
         
-        /// <summary>
-		/// (optional) The AudioEnvelope to use alongside this sampler. Will trigger to stop/stop alongside playback start/stop.
-        /// </summary>
+		/// <summary>
+		/// (Optional) The volume envelope to start and stop along with the sampler. Its release plays before playback stops.
+		/// </summary>
 		public AudioEnvelopeBase volumeEnvelope;
 
+		/// <summary>
+		/// If true, the sampler stops when its volume envelope finishes releasing, so a release that ends early also ends playback.
+		/// </summary>
 		public bool envelopeStopsSampler = false;
 
+		/// <summary>
+		/// Whether a play request while a note is already playing starts a new note or continues the current one.
+		/// </summary>
 		public enum LegatoMode
 		{
+			/// <summary>Every play starts a new note.</summary>
 			Never,
+            /// <summary>
+            /// Continue the current note only if the same clip was chosen again; a different clip starts a new note.
+            /// </summary>
             NeverForNewSounds,
+			/// <summary>Continue the current note whenever one is playing.</summary>
 			Always,
 		}
+		/// <summary>
+		/// Whether a play request while a note is playing starts a new note or continues the current one.
+		/// </summary>
 		public LegatoMode legatoMode = LegatoMode.Never;
+		/// <summary>When continuing a note (legato), restart the volume envelope from its attack.</summary>
 		public bool retriggerEnvelopeOnLegato;
+		/// <summary>
+		/// When continuing a note (legato), re-roll the per-note volume, pitch and reverse variation and re-read event-rate modulators.
+		/// </summary>
 		public bool retriggerEventModulatorsOnLegato;
+        /// <summary>When continuing a note (legato) and a different clip was chosen, switch to the new clip.</summary>
         public bool allowNewClipsInLegato = false;
 
+        /// <summary>Where the sampler gets the clip for each play.</summary>
         public enum ClipSource
 		{
+			/// <summary>The clip assigned to the AudioSource.</summary>
 			AudioSource,
+            /// <summary>The <see cref="audioClip"/> field.</summary>
             AudioClip,
+            /// <summary>
+            /// The next sample from a single <see cref="CLATR.SamplerZone"/>, with that zone's volume, pitch and play mode. A zone set to play on stop plays when the sampler is stopped, not when it plays.
+            /// </summary>
             SamplerZone,
+            /// <summary>
+            /// The zone in a <see cref="SamplerZoneMap"/> whose range covers the current zone control value (see <see cref="zoneControlSource"/>). Zones set to play on stop play when the sampler is stopped.
+            /// </summary>
             ZoneMap
 		}
 		[SerializeField]
 		private ClipSource clipSource;
 
+		/// <summary>The clip to play when the clip source is set to AudioClip.</summary>
 		[SerializeField]
 		public AudioClip audioClip;
         
@@ -102,6 +134,15 @@ namespace CLATR
 		Coroutine scheduledAttackCoroutine;
 		//DSP time at which the pending delayed envelope attack is due.
 		double scheduledAttackDspTime;
+
+		//Whether the current note comes from a OneShotOnStart zone, so a Stop call leaves it playing to its end.
+		bool currentNotePlaysToEnd;
+		//The same, for the clip UpdateClipToPlay just chose. It becomes currentNotePlaysToEnd once that clip plays.
+		bool chosenClipPlaysToEnd;
+		//The last play request's volume and pitch scales (before zone scaling) and zone range value, reused for stop clips.
+		float lastPlayVolumeScale = 1.0f;
+		float lastPlayPitchScale = 1.0f;
+		int lastZoneRangeValue;
 
 		//Set in Start. Play-on-awake waits for Start (so other components can register modulators in their Awake),
 		//then behaves like AudioSource.playOnAwake and plays again whenever the component is re-enabled.
@@ -123,16 +164,25 @@ namespace CLATR
 		[SerializeField] 
 		private SamplerZoneMap zoneMap;
 
+        /// <summary>What decides which zone of a zone map plays.</summary>
         public enum ZoneControlSource
         {
+            /// <summary>The value of <see cref="zoneRangeIntReference"/>.</summary>
             IntReference,
+            /// <summary>The intensity rating set with <see cref="CLATRSampler.SetIntensity"/>.</summary>
             Intensity,
+            /// <summary>The note's volume scale, mapped to a zone range by the volume zone range filter.</summary>
             FromVolume,
+            /// <summary>The note's pitch scale, mapped to a zone range by the pitch zone range filter.</summary>
             FromPitch
         }
 
+		/// <summary>
+		/// What decides which zone of the zone map plays (only used when the clip source is ZoneMap).
+		/// </summary>
 		public ZoneControlSource zoneControlSource;
 
+		/// <summary>The value that picks a zone when <see cref="zoneControlSource"/> is IntReference.</summary>
 		public IntReference zoneRangeIntReference;
 
 		[SerializeField]
@@ -145,6 +195,7 @@ namespace CLATR
 #endregion
 
 		#region UnityEvents
+		/// <inheritdoc/>
 		protected override void Awake()
 		{
 			if (clipSource == ClipSource.ZoneMap)
@@ -228,6 +279,8 @@ namespace CLATR
 		
 		#region Public Interface
 
+		/// <summary>Sets the sampler zone to play from when the clip source is SamplerZone.</summary>
+		/// <param name="newSamplerZone">The zone to play samples from.</param>
 		public void SetSingleSampleZone(SamplerZone newSamplerZone)
 		{
 			if (singleSamplerZone != newSamplerZone)
@@ -237,6 +290,8 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>Sets the zone map to play from when the clip source is ZoneMap.</summary>
+		/// <param name="newZoneMap">The zone map to play from.</param>
 		public void SetZoneMap(SamplerZoneMap newZoneMap)
 		{
 			if (zoneMap != newZoneMap)
@@ -250,6 +305,7 @@ namespace CLATR
 
 		#region Implementing ISampler
 		
+		/// <inheritdoc/>
 		public override void Play(float volumeScale = 1.0f, float pitchScale = 1.0f, double scheduledTime = 0, bool randomClipPosition = false){
 			if (!isInitialized) {
 				Debug.LogWarning("CLATR: Trying to play a sampler that is not yet initialized: " + gameObject.name, this);
@@ -263,10 +319,14 @@ namespace CLATR
 			currentScheduledStart = scheduledTime > AudioSettings.dspTime ? scheduledTime : AudioSettings.dspTime;
             currentScheduledStart += externalEventStartDelay;
 
+			lastPlayVolumeScale = volumeScale;
+			lastPlayPitchScale = pitchScale;
+
 			// If there is a clip loaded externally (clip overridden), flip the override flag off and do not pick a new clip.
 			if (clipOverride)
 			{
 				clipOverride = false;
+				chosenClipPlaysToEnd = false;
 			}
 			else
 			{
@@ -307,7 +367,21 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>
+		/// <para>Stops the sampler. If the volume envelope has a release, the release starts at the scheduled time and playback ends when it finishes; otherwise playback ends at the scheduled time. A stop at or before a note's scheduled start cancels that note.</para>
+		/// <para>A note from a OneShotOnStart zone is left to play to its end. If a zone is set to play on stop (the single zone, or a zone map zone in range), its clip replaces the current note at the stop time instead: this sampler has one AudioSource, so the two can't overlap.</para>
+		/// </summary>
+		/// <param name="scheduledTime">DSP time to stop at. 0, or a time already past, stops now.</param>
+		/// <param name="releaseTimeOverride">Release time in seconds for this stop only. 0 uses the envelope's own release.</param>
 		public override void Stop(double scheduledTime = 0, float releaseTimeOverride = 0)
+		{
+			StopNote(scheduledTime, releaseTimeOverride, stopRequested: true);
+		}
+
+		//stopRequested is false when the sampler stops itself because its envelope finished. That is not a Stop call, so it
+		//neither plays a stop clip (a stop clip's own envelope would then trigger another, forever) nor spares a
+		//OneShotOnStart note (its envelope has already ended it).
+		private void StopNote(double scheduledTime, float releaseTimeOverride, bool stopRequested)
 		{
 			if (!isInitialized) {
 				Debug.LogWarning("CLATR: Trying to stop a sampler that is not yet initialized: " + gameObject.name, this);
@@ -322,6 +396,36 @@ namespace CLATR
 
 			currentScheduledStop = scheduledTime > AudioSettings.dspTime ? scheduledTime : AudioSettings.dspTime;
             currentScheduledStop += externalEventStopDelay;
+
+            if (stopRequested)
+            {
+	            //A zone set to play on stop: its clip replaces the current note at the stop time. (Coroutines and
+	            //playback need an active sampler; a disabled one just stops.)
+	            if (isActiveAndEnabled && TryGetStopZoneClip(out AudioClip stopClip, out float stopVolumeScale, out float stopPitchScale))
+	            {
+		            //Announce the stop before the stop clip's play, so listeners such as EnvelopeToSamplerMods release
+		            //and then restart for the stop clip, rather than the other way round.
+		            samplerEventDispatcher.SendOnSamplerDidRequestStop();
+		            float stopClipDelay = (float)(currentScheduledStop - AudioSettings.dspTime);
+		            if (stopClipDelay > 0)
+		            {
+			            //Kept in scheduledStopCoroutine, so a Play or CancelPendingStopRequests before then cancels it.
+			            scheduledStopCoroutine = StartCoroutine(DelayPlayStopClip(stopClipDelay, stopClip, stopVolumeScale, stopPitchScale));
+		            }
+		            else
+		            {
+			            PlayStopClip(stopClip, stopVolumeScale, stopPitchScale);
+		            }
+		            return;
+	            }
+
+	            //A note from a OneShotOnStart zone plays to its end.
+	            if (currentNotePlaysToEnd && isPlaying)
+	            {
+		            samplerEventDispatcher.SendOnSamplerDidRequestStop();
+		            return;
+	            }
+            }
 
             //A note scheduled to start later has a pending envelope attack. If this stop comes at or before that start,
             //the note is cancelled outright: no release (any release under way belongs to the previous note), just end
@@ -404,6 +508,7 @@ namespace CLATR
 			samplerEventDispatcher.SendOnSamplerDidRequestStop();
 		}
 
+		/// <inheritdoc/>
 		public override void CancelPendingStopRequests(){
 			CancelScheduledStopCoroutines();
 			//Non-release stops also hand the envelope a delayed stop; take that back too.
@@ -417,17 +522,20 @@ namespace CLATR
 			ClearScheduledAudioSourceEnd(force: true);
 		}
 
+		/// <inheritdoc/>
 		public override void SetStartPositionRange(float min, float max)
 		{
 			minStartPosition = min;
 			maxStartPosition = max;
 		}
 
+		/// <inheritdoc/>
 		public override void SetLoopMode(bool loopState)
 		{
 			audioSource.loop = loopState;
 		}
 
+		/// <inheritdoc/>
 		public override bool GetLoopMode()
 		{
 			return audioSource.loop;
@@ -502,6 +610,7 @@ namespace CLATR
 	            }
             }
 
+			currentNotePlaysToEnd = chosenClipPlaysToEnd;
 			audioSource.clip = clipToPlay;
 
 			// Determine pitch and playback direction before the start position: CalculateStartPosition() depends on isReversed.
@@ -547,6 +656,7 @@ namespace CLATR
 
 		private void PlayLegato(float volumeScale = 1.0f, float pitchScale = 1.0f, double scheduledTime = 0, bool randomClipPosition = false)
 		{
+			currentNotePlaysToEnd = chosenClipPlaysToEnd;
 			//Scheduled times earlier than now should use now, so that a delay can still be added.
             double startTime = System.Math.Max((double)scheduledTime, AudioSettings.dspTime);
             double startDelay = (double)Random.Range(minStartDelay, maxStartDelay) + externalEventStartDelay;
@@ -624,12 +734,16 @@ namespace CLATR
 			{
 				case ClipSource.AudioSource:
 					clipToPlay = audioSource.clip;
+					chosenClipPlaysToEnd = false;
 					break;
 				case ClipSource.AudioClip:
 					clipToPlay = audioClip;
+					chosenClipPlaysToEnd = false;
 					break;
 				case ClipSource.SamplerZone:
-					if (singleSamplerZone == null || singleSamplerZone.samples == null || singleSamplerZone.samples.Count == 0) {
+					chosenClipPlaysToEnd = false;
+					//A zone set to play on stop plays nothing on Play (see Stop).
+					if (singleSamplerZone == null || singleSamplerZone.PlaysOnStop() || singleSamplerZone.samples == null || singleSamplerZone.samples.Count == 0) {
 						clipToPlay = null;
 					} else {
 						if (singleSampleZoneCycler == null) SetupSingleSamplerZone();
@@ -637,14 +751,18 @@ namespace CLATR
 						pitchScale *= singleSamplerZone.zonePitch;
 						volumeScale *= singleSamplerZone.zoneVolume;
 						SetLoopMode(singleSamplerZone.IsLooping());	
+						chosenClipPlaysToEnd = singleSamplerZone.IsOneShotOnStart();
 					}
 					break;
 				case ClipSource.ZoneMap:
 					//Clear first: if no zone covers the current range, nothing should play (rather than the previous clip).
 					clipToPlay = null;
+					chosenClipPlaysToEnd = false;
 					if (zoneMap != null) {
 						if (zoneLoaders == null) SetupZoneMapLoaders();
 						int currentZoneRange = GetCurrentZoneRangeValue(volumeScale, pitchScale);
+						//Kept for Stop, which plays the stop zone in range at the time of the last play.
+						lastZoneRangeValue = currentZoneRange;
 						foreach (SimpleZoneSampleLoader zoneLoader in zoneLoaders)
 						{
 							if (zoneLoader.ZonePlaysOnPlay() && zoneLoader.ZoneAssignment().InRange(currentZoneRange))
@@ -653,12 +771,68 @@ namespace CLATR
 								pitchScale *= zoneLoader.GetZonePitch();
 								volumeScale *= zoneLoader.GetZoneVolume();
 								SetLoopMode(zoneLoader.GetZoneLooping());
+								chosenClipPlaysToEnd = zoneLoader.ZoneIsOneShotOnStart();
 								break;
 							}
 						}	
 					}
 					break;
 			}
+		}
+
+		/// <summary>
+		/// Finds the clip a Stop call should play: the next sample of the single zone if it is set to play on stop, or of
+		/// the zone map's stop zone covering the last play's zone range value. Its volume and pitch scales are the last
+		/// play's, scaled by the stop zone's own.
+		/// </summary>
+		private bool TryGetStopZoneClip(out AudioClip stopClip, out float volumeScale, out float pitchScale)
+		{
+			stopClip = null;
+			volumeScale = lastPlayVolumeScale;
+			pitchScale = lastPlayPitchScale;
+			switch (clipSource)
+			{
+				case ClipSource.SamplerZone:
+					if (singleSamplerZone == null || !singleSamplerZone.PlaysOnStop() || singleSamplerZone.samples == null || singleSamplerZone.samples.Count == 0) return false;
+					if (singleSampleZoneCycler == null) SetupSingleSamplerZone();
+					stopClip = singleSamplerZone.samples[singleSampleZoneCycler.GetNext()];
+					volumeScale *= singleSamplerZone.zoneVolume;
+					pitchScale *= singleSamplerZone.zonePitch;
+					break;
+				case ClipSource.ZoneMap:
+					if (zoneMap == null) return false;
+					if (zoneLoaders == null) SetupZoneMapLoaders();
+					foreach (SimpleZoneSampleLoader zoneLoader in zoneLoaders)
+					{
+						if (zoneLoader.ZonePlaysOnStop() && zoneLoader.ZoneAssignment().InRange(lastZoneRangeValue))
+						{
+							stopClip = zoneLoader.GetNextSample();
+							volumeScale *= zoneLoader.GetZoneVolume();
+							pitchScale *= zoneLoader.GetZonePitch();
+							break;
+						}
+					}
+					break;
+			}
+			return stopClip != null;
+		}
+
+		//Plays a stop clip as a new, non-looping note. It replaces whatever is playing, and a later Stop stops it like any note.
+		private void PlayStopClip(AudioClip stopClip, float volumeScale, float pitchScale)
+		{
+			clipToPlay = stopClip;
+			chosenClipPlaysToEnd = false;
+			SetLoopMode(false);
+			PlayNew(volumeScale, pitchScale);
+		}
+
+		//Unscaled time, like the other delayed stops: the stop time is on the DSP clock, which ignores Time.timeScale.
+		IEnumerator DelayPlayStopClip(float waitInSeconds, AudioClip stopClip, float volumeScale, float pitchScale)
+		{
+			yield return new WaitForSecondsRealtime(waitInSeconds);
+			//Cleared first: PlayNew cancels scheduledStopCoroutine, which is this coroutine.
+			scheduledStopCoroutine = null;
+			PlayStopClip(stopClip, volumeScale, pitchScale);
 		}
 
 		private bool VolumeEnvelopeShouldDelayRelease()
@@ -782,11 +956,11 @@ namespace CLATR
             scheduledStopCoroutine = null;
 		}
 		
-        /// <summary>
-        /// Used to get the start offset into a sample when the scheduled play time was earlier than current time. 
-        /// </summary>
-        /// <returns>The synced sample position. Returns -1 if requested position is out of range of clip.</returns>
-        /// <param name="scheduledTime">Scheduled time.</param>
+		/// <summary>Finds how far into a clip to start when the scheduled play time has already passed.</summary>
+		/// <param name="scheduledTime">The scheduled DSP time. A negative time counts back from DSP time 0.</param>
+		/// <param name="clip">The clip to play.</param>
+		/// <param name="looping">If true, the offset wraps around the clip length.</param>
+		/// <returns>The sample position to start at, or -1 if it is past the end of a non-looping clip.</returns>
 		private int GetSyncedSamplePosition(double scheduledTime, AudioClip clip, bool looping)
         {
 			double startOffsetInSeconds;
@@ -855,7 +1029,7 @@ namespace CLATR
 			//A new note with a delayed attack is waiting to start. The envelope that just finished belongs to the
 			//previous note, so it must not stop (and thereby cancel) the new one.
 			if (scheduledAttackCoroutine != null) return;
-			Stop();
+			StopNote(0, 0, stopRequested: false);
 		}
 
 		//Unity has no call to clear a scheduled end time, so "no end" is expressed as an end time far in the future.
@@ -872,7 +1046,8 @@ namespace CLATR
 		private void ClearScheduledAudioSourceEnd(bool force = false)
 		{
 			if (!scheduledEndPending && !force) return;
-			audioSource.SetScheduledEndTime(AudioSettings.dspTime + NoScheduledEndSeconds);
+			//With no clip there is no end to clear, and Unity warns about the call.
+			if (audioSource.clip) audioSource.SetScheduledEndTime(AudioSettings.dspTime + NoScheduledEndSeconds);
 			scheduledEndPending = false;
 		}
 	}

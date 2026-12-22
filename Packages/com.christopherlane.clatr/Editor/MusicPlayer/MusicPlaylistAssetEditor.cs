@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="MusicPlaylistAsset"/>.</summary>
 [CustomEditor(typeof(MusicPlaylistAsset))]
 public class MusicPlaylistAssetEditor : Editor
 {
@@ -32,6 +33,7 @@ public class MusicPlaylistAssetEditor : Editor
 		};      
      }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
         serializedObject.Update();
@@ -59,6 +61,10 @@ public class MusicPlaylistAssetEditor : Editor
         serializedObject.ApplyModifiedProperties();
     }   
 
+	/// <summary>Draws a list of playlist entries, each with a numbered name heading.</summary>
+	/// <param name="array">The playlistEntries array property.</param>
+	/// <param name="showDividers">If true, draws a divider line above each entry.</param>
+	/// <param name="showAddRemoveButtons">If true, draws a Remove button for each entry and an Add Entry button below.</param>
 	public static void DrawPlaylistEntryArray(SerializedProperty array, bool showDividers = false, bool showAddRemoveButtons = true)
     {
         GUIStyle miniButton = CLATREditorTools.MiniButton;

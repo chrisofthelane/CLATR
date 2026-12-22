@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Starts an <see cref="EnvelopeToSamplerMods"/> envelope when a float value rises above a threshold, and (unless one-shot) stops it when the value falls back below the reset threshold.
+	/// </summary>
 	[AddComponentMenu("CLATR/Triggers/Trigger Envelope Sampler Mods By Float")]
 	public class TriggerEnvelopeSamplerModsByFloat : MonoBehaviour
 	{

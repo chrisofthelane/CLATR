@@ -8,11 +8,15 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Steps through an <see cref="IntervalSet"/> in one place, so several components (for example musical pitch modulators) can share a single position in the set.
+	/// </summary>
 	public class SharedIntervalSet : MonoBehaviour
 	{
 
 		[SerializeField]
 		private IntervalSet intervalSet;
+		/// <summary>The interval set to step through. Setting it restarts the cycle.</summary>
 		public IntervalSet IntervalSet 
 		{ 
 			get 
@@ -37,6 +41,9 @@ namespace CLATR
             ReInitIntervals();
         }
 
+		/// <summary>
+		/// Restarts the cycle through the intervals. Call after changing the interval set's contents.
+		/// </summary>
 		public void ReInitIntervals()
         {
             intervalCycler = CycleModeFactory.CreateIntCycle(cycleMode);
@@ -49,8 +56,9 @@ namespace CLATR
 		}
 
 		/// <summary>
-		/// The next interval (in semitones), including the set's transposition. Returns 0 if no interval set is assigned.
+		/// Gets the next interval from the set, in the configured cycle order, plus the set's transposition.
 		/// </summary>
+		/// <returns>The interval in semitones, or 0 if no interval set (or an empty one) is assigned.</returns>
 		public int GetNextInterval()
         {
 	        if (!HasIntervals()) return 0;

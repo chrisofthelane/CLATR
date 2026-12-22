@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="AudioParticlePooledEmitter"/>.</summary>
 [CustomEditor(typeof(AudioParticlePooledEmitter))]
 [CanEditMultipleObjects]
 public class AudioParticlePooledEmitterEditor : Editor
@@ -81,6 +82,7 @@ public class AudioParticlePooledEmitterEditor : Editor
 		unparentedCollectionObjectProp = serializedObject.FindProperty("unparentedCollectionObject");
 	}
        
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
 	{
 		serializedObject.Update();      

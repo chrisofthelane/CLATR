@@ -10,6 +10,9 @@ using System;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Plays music through a CLATR sampler, so the music gets the sampler's envelopes, modulation and scheduling.
+	/// </summary>
 	[AddComponentMenu("CLATR/Music/Sampler Music Player")]
 	public class SamplerMusicPlayer : MusicPlayer
 	{
@@ -32,14 +35,22 @@ namespace CLATR
 
 		[SerializeField] private IntReference intensity;
 
+		/// <summary>What <see cref="SetIntensity"/> changes.</summary>
 		public enum IntensityDestination
 		{
+			/// <summary>Intensity is stored but changes nothing.</summary>
 			None,
+			/// <summary>
+			/// Intensity scales the volume of the next play through a volume curve (<see cref="CLMath.NormalizedFloatToVolumeCurve"/>): 100 is full master volume, 0 is silent.
+			/// </summary>
 			Volume,
+			/// <summary>Intensity is written to a FloatVariable.</summary>
 			FloatVariable,
+			/// <summary>Intensity is written to an IntVariable.</summary>
 			IntVariable
 		}
 
+		/// <summary>What <see cref="SetIntensity"/> changes.</summary>
 		public IntensityDestination intensityDestination;
 
 		[SerializeField]
@@ -68,11 +79,15 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>Sets the clip loaded into the sampler on the next <see cref="Play"/>.</summary>
+		/// <param name="newClip">The clip to play.</param>
 		public void SetClip(AudioClip newClip)
 		{
 			audioClip = newClip;
 		}
 
+		/// <summary>Loads the clip into the sampler and plays it at the current volume and pitch.</summary>
+		/// <param name="scheduledTime">DSP time to start at; 0 means now. Passed on to the sampler.</param>
 		public override void Play(double scheduledTime = 0)
 		{
 			if (sampler == null)
@@ -92,15 +107,21 @@ namespace CLATR
 			sampler.Play(currentVolume, pitch, scheduledTime);
 		}
 
+		/// <summary>Stops the sampler.</summary>
 		public override void ResetPlayer()
 		{
 			if (sampler != null) sampler.Stop();
 		}
 
+		/// <inheritdoc/>
 		public override float GetVolume(){
 			return masterVolume;
 		}
 
+		/// <summary>
+		/// Sends an intensity value, applied as set by <see cref="intensityDestination"/>. A volume change applies to the next play, not the one that is playing.
+		/// </summary>
+		/// <param name="newIntensity">Intensity, 0 to 100.</param>
 		public override void SetIntensity(int newIntensity)
 		{
 			intensity.Value = newIntensity;
@@ -122,14 +143,18 @@ namespace CLATR
 		}
 
 		/// <summary>
-		/// Sets the master volume. Applies to the next Play() call; a sound that is already playing keeps its volume.
+		/// Sets the master volume. Applies to the next <see cref="Play"/>; a sound that is already playing keeps its volume.
 		/// </summary>
+		/// <param name="newVolume">Linear volume, 0 to 1.</param>
 		public override void SetVolume(float newVolume)
 		{
 			masterVolume = newVolume;
 			UpdateCurrentVolume();
 		}
 
+		/// <summary>Stops the sampler.</summary>
+		/// <param name="scheduledTime">DSP time to stop at; 0 means now.</param>
+		/// <param name="releaseTimeOverride">Release time in seconds for this stop only; 0 uses the sampler's envelope release.</param>
 		public override void Stop(double scheduledTime = 0, float releaseTimeOverride = 0f)
 		{
 			if (sampler != null) sampler.Stop(scheduledTime, releaseTimeOverride);
@@ -141,7 +166,7 @@ namespace CLATR
 		private void UpdateCurrentVolume()
 		{
 			currentVolume = intensityDestination == IntensityDestination.Volume
-				? masterVolume * (intensity.Value * 0.01f)
+				? masterVolume * CLMath.NormalizedFloatToVolumeCurve(Mathf.Clamp01(intensity.Value * 0.01f)) //Same curve as MusicPlaylistPlayer.
 				: masterVolume;
 		}
 	}

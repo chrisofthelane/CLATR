@@ -9,8 +9,8 @@ using UnityEngine;
 namespace CLATR
 {
 	/// <summary>
-    /// Ties two FloatProcessors together, so the output of one is further processed by the input of another.
-    /// </summary>
+	/// Converts a float to an int once per update: the float passes through a scaled value filter, and the result is truncated toward zero. Values that the filter blocks leave the output unchanged.
+	/// </summary>
 	[AddComponentMenu("CLATR/Modulation/Float to Int Processor")]
 	public class FloatToIntProcessor : IntProcessor
     {
@@ -22,15 +22,11 @@ namespace CLATR
         [TextArea]
         private string implementationNotes;
 
-		/// <summary>
-        /// The out float source.
-        /// </summary>
+        /// <summary>The float to read.</summary>
         [SerializeField]
         private FloatReference inFloat;
 
-		/// <summary>
-        /// The in float source.
-        /// </summary>
+		/// <summary>The int to write.</summary>
 		[SerializeField]
 		private IntReference outInt;
                     
@@ -41,10 +37,13 @@ namespace CLATR
         /// </summary>
 		public UpdateRate updateRate;
         
+		/// <summary>Writes to the input float.</summary>
+		/// <param name="input">The input value.</param>
 		public override void SetIntProcessorInput(int input)
 		{
 			inFloat.Value = input;
 		}
+        /// <inheritdoc/>
         public override int GetIntProcessorOutput()
 		{
 			return outInt.Value;
@@ -76,6 +75,8 @@ namespace CLATR
 			}
 		}
 
+        /// <summary>The current output value.</summary>
+        /// <returns>The output int value, as a float.</returns>
         public float GetCurrentOutputValue()
 		{
 			return outInt.Value;

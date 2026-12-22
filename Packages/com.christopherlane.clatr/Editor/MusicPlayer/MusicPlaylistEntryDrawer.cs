@@ -7,12 +7,14 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 
+/// <summary>Draws <see cref="CLATR.MusicPlaylistEntry"/> fields in the Inspector.</summary>
 [CustomPropertyDrawer(typeof(CLATR.MusicPlaylistEntry))]
 public class MusicPlaylistEntryDrawer : PropertyDrawer
 {
     int lineNumber;
     float yOffset;
 
+    /// <inheritdoc/>
     public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
     {
         lineNumber = 0;
@@ -58,6 +60,7 @@ public class MusicPlaylistEntryDrawer : PropertyDrawer
         EditorGUI.EndProperty();
     }
 
+    /// <inheritdoc/>
     public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
     {      
         return ((EditorGUIUtility.singleLineHeight + EditorGUIUtility.standardVerticalSpacing) * 6);

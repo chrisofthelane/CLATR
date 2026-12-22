@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="SimplePoolSampler"/>.</summary>
 [CustomEditor(typeof(SimplePoolSampler))]
 [CanEditMultipleObjects]
 public class SimplePoolSamplerEditor : Editor
@@ -61,6 +62,7 @@ public class SimplePoolSamplerEditor : Editor
         maxStartDelayProp = serializedObject.FindProperty("maxStartDelay");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
 		int startingIndent = EditorGUI.indentLevel;

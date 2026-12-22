@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="PlaySamplerOnStartOrDestroy"/>.</summary>
 [CustomEditor(typeof(PlaySamplerOnStartOrDestroy))]
 [CanEditMultipleObjects]
 public class PlaySamplerOnStartOrDestroyEditor : Editor 
@@ -34,6 +35,7 @@ public class PlaySamplerOnStartOrDestroyEditor : Editor
 		  
      }
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {
         serializedObject.Update();

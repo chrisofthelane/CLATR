@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Plays a sampler when the object reverses direction sharply, for example a shaken rattle. Uses a <see cref="VelocityTracker"/> and measures the change as the negative dot product of the last and current velocities.
+	/// </summary>
 	[AddComponentMenu("CLATR/Triggers/Trigger Sampler By Fast Collision Change")]
 	public class TriggerSamplerByFastDirectionChange : MonoBehaviour
 	{
@@ -24,20 +27,21 @@ namespace CLATR
 		[SerializeField]
 		private VelocityTracker tracker;
 
-        /// <summary>
-        /// The dot product threshold of velocity change required to trigger the sampler to Play.
-        /// </summary>
+		/// <summary>
+		/// How sharp a direction change must be to play: the negative dot product of the last and current velocities must be above this.
+		/// </summary>
 		[Range(0.0f, 20.0f)]
 		public float triggerThreshold = 3.0f;
 
-		/// <summary>
-        /// Minimum time between Play messages are allowed. Useful to prevent rapid firing if multiple collisions happen close together.
-        /// </summary>
+		/// <summary>Minimum seconds between plays, so one shake does not fire many times.</summary>
 		public float cooldownTime;
 
+		/// <summary>How the play volume is chosen.</summary>
 		public enum VolumeMode
 		{
+			/// <summary>Plays at <see cref="fixedVolume"/>.</summary>
 			Fixed,
+			/// <summary>Maps the direction change through the input filter.</summary>
 			VelocityScaled
 		}
         /// <summary>

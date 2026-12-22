@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Something whose pitch can be set by modulators that are read once at the start of each sound, such as a sampler or a voice pool.
+	/// </summary>
 	public interface IEventPitchModulationDestination
 	{
 		/// <summary>

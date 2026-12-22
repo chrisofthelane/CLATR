@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Drives a <see cref="SmoothVolumeFader"/>'s volume from a float value, mapping the input filter's range onto the output volume range.
+	/// </summary>
 	[AddComponentMenu("CLATR/Modulation/Float to Smooth Fader")]
 	public class FloatToSmoothFader : MonoBehaviour
 	{

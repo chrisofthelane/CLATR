@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="SamplerMusicPlayer"/>.</summary>
 [CustomEditor(typeof(SamplerMusicPlayer))]
 public class SamplerMusicPlayerEditor : Editor
 {
@@ -34,6 +35,7 @@ public class SamplerMusicPlayerEditor : Editor
         playOnAwakeProp = serializedObject.FindProperty("playOnAwake");      
 	}
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
 		int startingIndent = EditorGUI.indentLevel;

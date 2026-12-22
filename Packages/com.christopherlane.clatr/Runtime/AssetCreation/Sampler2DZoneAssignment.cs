@@ -14,9 +14,7 @@ namespace CLATR
 	[System.Serializable]
 	public class Sampler2DZoneAssignment
     {
-		/// <summary>
-        /// The Sampler2D Zone to use in this mapping.
-        /// </summary>
+		/// <summary>The zone placed on the map.</summary>
 		public SamplerZone zone;
 
         /// <summary>

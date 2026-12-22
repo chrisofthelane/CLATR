@@ -7,6 +7,9 @@ using System.Collections;
 
 namespace CLATR
 {
+	/// <summary>
+	/// The common interface for every CLATR sampler: play and stop scheduling, per-note variation, and base volume and pitch.
+	/// </summary>
 	public interface ISampler
 	{      
         /// <summary>
@@ -26,12 +29,13 @@ namespace CLATR
         /// </summary>
         bool GetLoopMode();
 
-        /// <summary>
-        /// Play the sampler's audio clip, optionally using a specified volumeScale, pitchScale and scheduledTime.
-        /// </summary>
-		/// <param name="volumeScale">Volume scale : 0.0 to 1.0 for the loudness of the sound.</param>
-		/// <param name="pitchScale">Pitch scale: -3.0 to 3.0 to multiply the pitch.</param>
-		/// <param name="scheduledTime">Scheduled time: Used to sample-accurately align multiple clips. Typically, pass in AudioSettings.dspTime here, perhaps with an offset to allow late sync.</param>
+		/// <summary>
+		/// Plays the sampler, optionally scaled in volume and pitch, and optionally scheduled on the DSP clock.
+		/// </summary>
+		/// <param name="volumeScale">Volume multiplier for this note, 0 to 1.</param>
+		/// <param name="pitchScale">Pitch multiplier for this note (1 = unchanged, 2 = an octave up).</param>
+		/// <param name="scheduledTime">DSP time (<see cref="UnityEngine.AudioSettings.dspTime"/>) to start at, for sample-accurate timing. 0, or a time already past, plays now.</param>
+		/// <param name="randomClipPosition">If true, start from a random point in the clip instead of the configured start position range.</param>
 		void Play(float volumeScale = 1.0f, float pitchScale = 1.0f, double scheduledTime = 0, bool randomClipPosition = false);
 
         /// <summary>
@@ -108,10 +112,26 @@ namespace CLATR
         /// <returns>The game object.</returns>
 		GameObject GetGameObject();
 
+		/// <summary>
+		/// The DSP time (<see cref="UnityEngine.AudioSettings.dspTime"/>) the most recent play request is scheduled to start, including any start delays.
+		/// </summary>
+		/// <returns>The scheduled start, in DSP seconds.</returns>
 		double GetScheduledStart();
+		/// <summary>
+		/// Pushes back the start of the play request being made. Only takes effect when called from an OnSamplerWillRequestPlay listener; the delay is reset at the start of each play request.
+		/// </summary>
+		/// <param name="delayInSeconds">Seconds to add to the scheduled start.</param>
 		void AddEventStartDelay(float delayInSeconds);
 
+		/// <summary>
+		/// The DSP time the most recent stop request is scheduled to take effect, including any stop delays.
+		/// </summary>
+		/// <returns>The scheduled stop, in DSP seconds.</returns>
 		double GetScheduledStop();
+		/// <summary>
+		/// Pushes back the stop request being made, for example to leave time for a release. Only takes effect when called from an OnSamplerWillRequestStop listener; the delay is reset at the start of each stop request.
+		/// </summary>
+		/// <param name="delayInSeconds">Seconds to add to the scheduled stop.</param>
 		void AddEventStopDelay(float delayInSeconds);
 	}
 }

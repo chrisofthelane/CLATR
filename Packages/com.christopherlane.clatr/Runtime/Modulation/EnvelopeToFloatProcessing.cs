@@ -22,9 +22,12 @@ namespace CLATR
         [TextArea]
         private string implementationNotes;
 
+		/// <summary>Where the envelope settings come from.</summary>
 		public enum EnvelopeDataSource
         {
+            /// <summary>An AHDSREnvelopeDataAsset, which can be shared between objects.</summary>
             Asset,
+            /// <summary>An AHDSREnvelopeDataComponent on a GameObject.</summary>
             Component
         }
         [SerializeField]
@@ -65,11 +68,20 @@ namespace CLATR
 		void Awake()
         {
             AssignChosenEnvelopeSource();
+            if (activeEnvelopeData == null)
+            {
+                Debug.LogWarning("Envelope to Float Processing has no envelope data assigned; it will be disabled.", this);
+                enabled = false;
+                return;
+            }
             envelopeProcessor = new AHDSREnvelopeModulationProcessor(activeEnvelopeData, interpolationStyle);
             envelopeProcessor.Init();
 			envelopeProcessor.OnEnvelopeFinished += HandleEnvelopeEnd;
         }
 
+		/// <summary>
+		/// Picks the envelope settings (asset or component) chosen by the data source setting. Called in Awake; calling it later does not change the envelope already in use.
+		/// </summary>
 		public void AssignChosenEnvelopeSource()
         {
             switch (envelopeDataSource)
@@ -89,7 +101,8 @@ namespace CLATR
 			{
 				if (envelopeActive)
 				{
-					UpdateEnvelope(Time.deltaTime);
+					//Unscaled, like EnvelopeToSamplerMods, to stay in step with DSP-scheduled audio, which Time.timeScale doesn't affect.
+					UpdateEnvelope(Time.unscaledDeltaTime);
 				}            
 			}
         }
@@ -100,19 +113,25 @@ namespace CLATR
 			{
 				if (envelopeActive)
                 {
-					UpdateEnvelope(Time.deltaTime);
+					//Real time, like the Update path. Unity does not run FixedUpdate at all while Time.timeScale is 0.
+					UpdateEnvelope(Time.fixedUnscaledDeltaTime);
                 }
 			}
 		}
 
+        /// <summary>Starts the envelope from its attack.</summary>
         public void StartEnvelope()
 		{
+			if (envelopeProcessor == null) return;
 			envelopeActive = true;
 			envelopeProcessor.Start();
 		}
 
+		/// <summary>Starts the envelope's release.</summary>
+		/// <param name="releaseOverrideTime">Release time in seconds, used until the next start. 0 uses the envelope's own release.</param>
 		public void StopEnvelope(float releaseOverrideTime = 0)
 		{
+            if (envelopeProcessor == null) return;
             if (releaseOverrideTime > 0)
             {
                 envelopeProcessor.SetReleaseTimeOverride(releaseOverrideTime);
@@ -129,20 +148,27 @@ namespace CLATR
 			float newEnvelopeValue = envelopeProcessor.GetCurrentValue();
             if (envelopeProcessor.UpdateValue(ref newEnvelopeValue, timeSinceLastUpdate))
             {
-                if (remapOutputRange)
-                {
-                    newEnvelopeValue = CLMath.ScaleValue(newEnvelopeValue, 0, activeEnvelopeData.Peak(), outputStart, outputEnd);
-                }
-				outFloat.Value = newEnvelopeValue;
+				outFloat.Value = RemapEnvelopeValue(newEnvelopeValue);
             }
+        }
+
+        //Maps from 0 to the envelope's highest possible peak (MaxValue, as EnvelopeToSamplerMods does), so a ranged
+        //envelope's random peak still varies the output instead of every note reaching outputEnd.
+        private float RemapEnvelopeValue(float envelopeValue)
+        {
+            if (!remapOutputRange) return envelopeValue;
+            return CLMath.ScaleValue(envelopeValue, 0, activeEnvelopeData.MaxValue(), outputStart, outputEnd);
         }
 
         private void HandleEnvelopeEnd()
 		{
-			outFloat.Value = envelopeProcessor.GetCurrentValue();
+			//Remapped like every other value, so the output ends at outputStart rather than jumping to the raw envelope value.
+			outFloat.Value = RemapEnvelopeValue(envelopeProcessor.GetCurrentValue());
 			envelopeActive = false;
 		}
 
+		/// <summary>The value last written to the output float.</summary>
+		/// <returns>The output value.</returns>
 		public float GetCurrentOutputValue()
         {
             return outFloat.Value;

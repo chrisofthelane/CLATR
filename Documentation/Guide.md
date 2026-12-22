@@ -137,9 +137,18 @@ object it was attached to.
 | **Sampler2D Zone Map** | Zones on a 2D grid, used by Sampler 2D. |
 | **Layered OneShot Asset** | The layers played by Layered OneShot Sampler. |
 
-Use **OneShotOnStop** zones for a release sound, such as a door latch at the end of
-a creak or the tail of an engine. They play when the sampler is stopped rather
-than when it is played.
+The playback modes:
+
+- **NonLooping** plays once. Stopping the sampler stops it.
+- **Looping** loops until the sampler stops.
+- **OneShotOnStart** plays once and always plays to its end, even if the sampler
+  is stopped. The exception is Layered OneShot Sampler, which plays every sound on
+  one AudioSource, so its `Stop` cuts these too.
+- **OneShotOnStop** plays each time the sampler is stopped, instead of when it is
+  played. Use it for a release sound, such as a door latch at the end of a creak
+  or the tail of an engine. Simple Sampler has one AudioSource, so its stop clip
+  replaces the current note at the stop time. The audio particle emitters don't
+  support this mode and play the zone for every particle.
 
 The zone map inspectors have buttons that spread the zones evenly across the
 0–100 range (across X and Y for a Sampler2D Zone Map).

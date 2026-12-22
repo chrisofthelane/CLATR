@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="Sampler2D"/>.</summary>
 [CustomEditor(typeof(Sampler2D))]
 [CanEditMultipleObjects]
 public class Sampler2DEditor : Editor
@@ -69,6 +70,7 @@ public class Sampler2DEditor : Editor
         maxStartDelayProp = serializedObject.FindProperty("maxStartDelay");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
 		int startingIndent = EditorGUI.indentLevel;

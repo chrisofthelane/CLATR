@@ -10,6 +10,9 @@ using Random = UnityEngine.Random;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Min/max ranges for each envelope setting. Each time the envelope starts, a value is picked within every range, either at random or from a range position (0-1), and written into the base envelope settings.
+	/// </summary>
 	[System.Serializable]
 	public class RangedAHDSREnvelopeData
 	{            
@@ -44,9 +47,14 @@ namespace CLATR
         [SerializeField]
         private float releaseMax;
 
+        /// <summary>How a value is picked within each range.</summary>
         public enum RangeSelectionMode
         {
+            /// <summary>A random value in each range.</summary>
             Random,
+            /// <summary>
+            /// The value at <see cref="rangePosition"/> (0 = min, 1 = max) in each range. Each setting can be inverted.
+            /// </summary>
             RangePosition
         }
 
@@ -65,25 +73,34 @@ namespace CLATR
         [SerializeField]
         private bool invertRelease;
 
+        /// <summary>
+        /// Where in each range to pick values (0 = min, 1 = max) when the selection mode is RangePosition. Clamped to 0-1.
+        /// </summary>
         public FloatReference rangePosition;
 
+        /// <summary>The highest peak these ranges can produce.</summary>
+        /// <returns>The top of the peak range.</returns>
         public float MaxValue()
 		{
 			return peakMax;
 		}
 
+		/// <summary>
+		/// Sets the envelope settings that picked values are written into. The owning asset or component calls this.
+		/// </summary>
+		/// <param name="envelopeDataToUse">The settings to write into. Until it is set, <see cref="RerollRandomValues"/> does nothing.</param>
 		public void SetBaseEnvelopeData(AHDSREnvelopeData envelopeDataToUse)
 		{
-			if (envelopeDataToUse == null) Debug.Log("no data");
-				envelopeData = envelopeDataToUse;
+			envelopeData = envelopeDataToUse;
 		}
 
-        /// <summary>
-        /// <para>Evaluates new values for all entries. </para>      
-        /// <para>This method should be run each time you want to refresh your random or scaled values. This could be before every StartEnvelope call, but that does not happen by default.</para>
-        /// </summary>
+		/// <summary>
+		/// Picks new values within every range (at random, or from the range position) and writes them into the base envelope settings. Envelopes call this on every start, through <see cref="IAHDSREnvelopeData.UpdateValues"/>.
+		/// </summary>
 		public void RerollRandomValues()
         {
+            //Nothing to write into yet (SetBaseEnvelopeData not called).
+            if (envelopeData == null) return;
             switch (rangeSelectionMode)
             {
                 case RangeSelectionMode.RangePosition:

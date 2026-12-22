@@ -8,9 +8,17 @@ using UnityEngine;
 
 namespace CLATR
 {
+    /// <summary>
+    /// Filters a stream of values: can clamp or block values outside a range, skip repeats, and curve the result. Used by triggers and modulators to clean up their input.
+    /// </summary>
 	[System.Serializable]
     public class ValueFilter
     {
+		/// <summary>Creates a filter with an input range and Inspector slider range.</summary>
+		/// <param name="inMin">Bottom of the input range.</param>
+		/// <param name="inMax">Top of the input range.</param>
+		/// <param name="visibleMin">Lowest value the Inspector range slider shows.</param>
+		/// <param name="visibleMax">Highest value the Inspector range slider shows.</param>
 		public ValueFilter(float inMin = 0f, float inMax = 1f, float visibleMin = 0f, float visibleMax = 5f)
 		{
 			inputMin = inMin;
@@ -19,37 +27,45 @@ namespace CLATR
 			displayMax = visibleMax;
 		}
 
+        /// <summary>How values outside the input range are handled.</summary>
         public enum FilterStyle
         {
+            /// <summary>Clamps values to the input range. Every value passes.</summary>
             Clamp,
+            /// <summary>Blocks values outside the input range.</summary>
             Cull,
+            /// <summary>Passes every value; the curve is still applied.</summary>
             Open,
+            /// <summary>Blocks every value.</summary>
             Closed,
+            /// <summary>Passes every value unchanged: no repeat filtering and no curve.</summary>
             Bypass
         };
 
         /// <summary>
-		/// <para>The filter style.</para>
-		/// <para>Clamp: values above or below the input range use the min or max values of the range.</para>
-		/// <para>Cull: Ignore values above or below the input range</para>
-		/// <para>Open: Allow all values.</para>
-		/// <para>Closed: Allow no values (filter blocks all messages when closed)</para>
+        /// <para>The filter style.</para>
+        /// <para>Clamp: values outside the input range are clamped to it.</para>
+        /// <para>Cull: values outside the input range are blocked.</para>
+        /// <para>Open: every value passes.</para>
+        /// <para>Closed: no value passes.</para>
+        /// <para>Bypass: every value passes unchanged.</para>
         /// </summary>
         public FilterStyle filterStyle;
 
-        /// <summary>
-        /// Whether to ignore repeated values.
-        /// </summary>
+        /// <summary>If true, a value (nearly) equal to the last value that passed is blocked.</summary>
         public bool filterRepeatedValues;      
+        /// <summary>The curve applied to values within the input range.</summary>
         public enum Curve
         {
+            /// <summary>No curve.</summary>
             Linear,
+            /// <summary>Power curve with an exponent of 2.</summary>
             GentleExponential,
+            /// <summary>Power curve with an exponent of 4.</summary>
             SteepExponential
         }
         /// <summary>
-		/// <para>How much to curve the output of the filter.</para>
-		/// <para>Gentle uses an exponential power of 2.0. Steep uses an exponential power of 4.0.</para>
+        /// The curve applied to values within the input range. Gentle uses an exponent of 2; Steep uses 4.
         /// </summary>
         public Curve curve;
 
@@ -77,11 +93,9 @@ namespace CLATR
         bool hasLastValue;
         
         
-        /// <summary>
-		/// Filter/modify the value by reference, and return a bool of whether the value passes the filter.
-        /// </summary>
-        /// <returns><c>true</c>, if input passed the filter, <c>false</c> otherwise.</returns>
-        /// <param name="value">Value to process</param>
+		/// <summary>Filters a value and applies the curve.</summary>
+		/// <param name="value">The value to process. Changed in place when it is clamped or curved.</param>
+		/// <returns>True if the value passed the filter.</returns>
 		public bool ProcessInput(ref float value)
         {
             bool valuePassed = false;
@@ -148,9 +162,21 @@ namespace CLATR
         }
     }
 
+    /// <summary>
+    /// Like <see cref="ValueFilter"/>, but also maps passing values from the input range to an output range, along a choice of curves.
+    /// </summary>
     [System.Serializable]
     public class ScaledValueFilter
     {
+		/// <summary>Creates a filter with input and output ranges, and their Inspector slider ranges.</summary>
+		/// <param name="inMin">Bottom of the input range.</param>
+		/// <param name="inMax">Top of the input range.</param>
+		/// <param name="outMin">Output value for inMin.</param>
+		/// <param name="outMax">Output value for inMax.</param>
+		/// <param name="visibleInMin">Lowest value the Inspector input slider shows.</param>
+		/// <param name="visibleInMax">Highest value the Inspector input slider shows.</param>
+		/// <param name="visibleOutMin">Lowest value the Inspector output slider shows.</param>
+		/// <param name="visibleOutMax">Highest value the Inspector output slider shows.</param>
 		public ScaledValueFilter(float inMin = 0f, float inMax = 1f, float outMin = 0f, float outMax = 1f, float visibleInMin = 0f, float visibleInMax = 1f, float visibleOutMin = 0f, float visibleOutMax = 1f)
 		{
 			inputMin = inMin;
@@ -163,42 +189,51 @@ namespace CLATR
 			displayOutputMax = visibleOutMax;
 		}
 
+        /// <summary>How values outside the input range are handled.</summary>
         public enum FilterStyle
         {
+            /// <summary>Clamps values to the input range. Every value passes.</summary>
             Clamp,
+            /// <summary>Blocks values outside the input range.</summary>
             Cull,
+            /// <summary>Passes every value, still scaled.</summary>
             Open,
+            /// <summary>Blocks every value.</summary>
             Closed,
+            /// <summary>Passes every value unchanged: no repeat filtering, curve or scaling.</summary>
             Bypass
         };
 
-		/// <summary>
+        /// <summary>
         /// <para>The filter style.</para>
-        /// <para>Clamp: values above or below the input range use the min or max values of the range.</para>
-        /// <para>Cull: Ignore values above or below the input range</para>
-        /// <para>Open: Allow all values.</para>
-        /// <para>Closed: Allow no values (filter blocks all messages when closed)</para>
+        /// <para>Clamp: values outside the input range are clamped to it.</para>
+        /// <para>Cull: values outside the input range are blocked.</para>
+        /// <para>Open: every value passes.</para>
+        /// <para>Closed: no value passes.</para>
+        /// <para>Bypass: every value passes unchanged.</para>
         /// </summary>
         public FilterStyle filterStyle;
 
-		/// <summary>
-        /// Whether to ignore repeated values.
-        /// </summary>
+        /// <summary>If true, a value (nearly) equal to the last value that passed is blocked.</summary>
         public bool filterRepeatedValues;
+        /// <summary>The curve used to map the input range to the output range.</summary>
         public enum Curve
         {
+            /// <summary>Straight mapping.</summary>
             Linear,
+            /// <summary>Power curve with an exponent of 2: changes slowly at the bottom of the range.</summary>
             GentleExponential2,
+            /// <summary>Power curve with an exponent of 4.</summary>
             ModerateExponential4,
+			/// <summary>Power curve with an exponent of 10.</summary>
 			SteepExponential10,
+            /// <summary>Base-2 log curve: changes quickly at the bottom of the range.</summary>
             Log2,
+            /// <summary>Base-10 log curve: steeper than Log2.</summary>
             Log10
         }
 
-		/// <summary>
-        /// <para>How much to curve the output of the filter.</para>
-        /// <para>Gentle uses an exponential power of 2.0. Steep uses an exponential power of 4.0.</para>
-        /// </summary>
+        /// <summary>The curve used to map the input range to the output range.</summary>
         public Curve curve;
 
 		/// <summary>
@@ -211,14 +246,10 @@ namespace CLATR
         /// </summary>
         public float inputMax = 5.0f;
         
-		/// <summary>
-        /// The maximum scaled value of the filter output range.
-        /// </summary>
+		/// <summary>The output value for <see cref="inputMin"/>.</summary>
 		public float outputMin;
         
-		/// <summary>
-        /// The minimum scaled value of the filter output range.
-        /// </summary>
+		/// <summary>The output value for <see cref="inputMax"/>.</summary>
 		public float outputMax = 1.0f;
 
         //ignore warning that these values are never assigned, as they are used only in the editor
@@ -239,11 +270,9 @@ namespace CLATR
 		float lastOutputValue;
         bool hasLastInputValue;
 
-       	/// <summary>
-        /// Filter/modify the value by reference, scale it by the current scaling factors, and return a bool of whether the value passes the filter.
-        /// </summary>
-        /// <returns><c>true</c>, if input passed the filter, <c>false</c> otherwise.</returns>
-        /// <param name="value">Value to process</param>
+        /// <summary>Filters a value and, if it passes, maps it to the output range.</summary>
+        /// <param name="value">The value to process. Replaced with the scaled value when it passes.</param>
+        /// <returns>True if the value passed the filter.</returns>
         public bool ProcessInput(ref float value)
         {
             bool valuePassed = false;
@@ -367,6 +396,8 @@ namespace CLATR
 			displayOutputMax = newDisplayOutputMax;
 		}
 
+        /// <summary>The last value that passed the filter, after scaling.</summary>
+        /// <returns>The last output value, or 0 if none has passed yet.</returns>
         public float GetLastOutputValue()
 		{
 			return lastOutputValue;

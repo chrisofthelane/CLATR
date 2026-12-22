@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="MusicalSamplerTrigger"/>.</summary>
 [CustomEditor(typeof(MusicalSamplerTrigger))]
 [CanEditMultipleObjects]
 public class MusicalSamplerTriggerEditor : Editor 
@@ -31,6 +32,7 @@ public class MusicalSamplerTriggerEditor : Editor
 		transposeProp = serializedObject.FindProperty("localTransposeOffset");
      }
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {
         serializedObject.Update();

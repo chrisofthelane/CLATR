@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="EnvelopeToSamplerMods"/>.</summary>
 [CustomEditor(typeof(EnvelopeToSamplerMods))]
 [CanEditMultipleObjects]
 public class EnvelopeToSamplerModsEditor : Editor 
@@ -45,6 +46,7 @@ public class EnvelopeToSamplerModsEditor : Editor
 		releaseExtendsSamplerStopProp = serializedObject.FindProperty("releaseExtendsSamplerStop");
     }
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {
 		EnvelopeToSamplerMods myEnvelopeToSamplerMods = (EnvelopeToSamplerMods)target;

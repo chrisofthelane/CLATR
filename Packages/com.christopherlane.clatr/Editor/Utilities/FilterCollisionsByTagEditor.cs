@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="FilterCollisionsByTag"/>.</summary>
 [CustomEditor(typeof(FilterCollisionsByTag))]
 [CanEditMultipleObjects]
 public class FilterCollisionsByTagEditor : Editor
@@ -27,6 +28,7 @@ public class FilterCollisionsByTagEditor : Editor
 		allowedTagsProp = serializedObject.FindProperty("allowedTags");
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
 	{
 		GUIStyle miniButton = CLATREditorTools.MiniButton;

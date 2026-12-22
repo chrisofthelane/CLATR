@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Scales a sound's volume by one or more shared <see cref="VolumeControlVariable"/> assets (for example "SFX" and "Master") plus a local offset in decibels, updating whenever a variable changes.
+	/// </summary>
 	[AddComponentMenu("CLATR/Volume/Shared Volume Control")]
 	public class SharedVolumeControl : MonoBehaviour
 	{
@@ -31,9 +34,14 @@ namespace CLATR
 
 		private FloatModulator samplerVolumeModulator;
 
+		/// <summary>How the volume is applied.</summary>
 		public enum VolumeControlMethod
 		{
+			/// <summary>As a volume modulator on a CLATR sampler.</summary>
 			Sampler,
+			/// <summary>
+			/// By scaling the audio on this object's AudioSource directly, as an audio effect. Works without a sampler.
+			/// </summary>
 			AudioEffect
 		}
 		[SerializeField]

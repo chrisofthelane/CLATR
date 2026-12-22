@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Modulates the pitch or volume of every voice in a <see cref="VoicePool"/> with a float value, mapped through a scaled value filter.
+	/// </summary>
 	[AddComponentMenu("CLATR/Modulation/Float to VoicePool Mods")]
 	public class FloatToVoicePoolMods : MonoBehaviour
 	{
@@ -25,9 +28,12 @@ namespace CLATR
 		[SerializeField]
 		private VoicePool voicePool;
 
+		/// <summary>What the value modulates.</summary>
 		public enum ModulationTarget
 		{
+			/// <summary>The voice pool's pitch (as a multiplier).</summary>
 			Pitch,
+			/// <summary>The voice pool's volume (as a multiplier).</summary>
 			Volume
 		};
                     

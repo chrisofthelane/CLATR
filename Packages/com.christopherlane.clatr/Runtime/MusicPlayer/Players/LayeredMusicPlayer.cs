@@ -9,6 +9,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// Plays a <see cref="LayeredMusicAsset"/>: several music layers on synced playback channels, each faded in or out as the intensity moves into or out of its range. Layers can also be one-shots on start or stop, and can play transition clips.
+	/// </summary>
 	[AddComponentMenu("CLATR/Music/Layered Music Player")]
 	public class LayeredMusicPlayer : MusicPlayer
 	{
@@ -375,11 +378,20 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>
+		/// Sets an extra volume multiplier on every layer, for real-time changes such as ducking. Applied linearly, with no volume curve, and kept separate from <see cref="SetVolume"/>.
+		/// </summary>
+		/// <param name="newVolume">Linear volume multiplier, 0 to 1.</param>
 		public void SetRealtimeVolumeModulator(float newVolume)
 		{
 			realtimeVolumeModulator.SetValue(newVolume);
 		}
 		
+		/// <summary>
+		/// Sets the volume of every layer assigned to a volume group. A volume curve is applied, so the slider feels even.
+		/// </summary>
+		/// <param name="group">The volume group. <see cref="LetteredGroup.None"/> does nothing.</param>
+		/// <param name="newVolume">Slider volume, 0 to 1.</param>
 		public void SetGroupVolume(LetteredGroup group, float newVolume)
 		{
 			switch (group)
@@ -421,6 +433,8 @@ namespace CLATR
 			return null;
 		}
 
+		/// <summary>Whether the music is playing.</summary>
+		/// <returns>True between Play and Stop.</returns>
 		public bool IsPlaying()
 		{
 			return isPlaying;
@@ -455,9 +469,9 @@ namespace CLATR
 		}
 		
 		/// <summary>
-		/// <para>Start playback of the layered music.</para>      
-		/// <para>Even layers that won't be heard will be started (with zero volume), so that they stay in sync.</para>
+		/// Starts every layer in sync. Layers outside the current intensity range start at zero volume (or, for layers that do not need to stay synced, do not start), so they can fade in later in time with the rest.
 		/// </summary>
+		/// <param name="scheduledTime">DSP time to start at; 0 or a past time means now. Layers start 0.1 seconds after this, to give time to schedule them.</param>
 		public override void Play(double scheduledTime = 0)
 		{
 			double startTime = scheduledTime > AudioSettings.dspTime ? scheduledTime : AudioSettings.dspTime;
@@ -504,11 +518,11 @@ namespace CLATR
 		}
 
 		/// <summary>
-		/// <para>Stop the currently playing music.</para>      
-		/// <para>If any layers are set to play as One Shots On Stop, they will be triggered here.</para>
-		/// <para>In advanced mode, each layer will use its own fade out or stop delay values to determine exactly when to stop.</para>
-		/// <para>A releaseTimeOverride of 0 (the default) means "use the configured fade times". To force an immediate cut, use Stop(0f).</para>
+		/// <para>Stops every layer and triggers the layers set to play as one-shots on stop.</para>
+		/// <para>In Advanced mode each layer uses its own stop delay and fade-out time.</para>
 		/// </summary>
+		/// <param name="scheduledTime">DSP time to start stopping at; 0 means now.</param>
+		/// <param name="releaseTimeOverride">Fade-out time in seconds for every layer. 0 (the default) uses the configured fade times. To cut immediately, use <see cref="Stop(float, double)"/> with a fade time of 0.</param>
 		/// <remarks>Beware the overloads: Stop(1.0) (a double) is a scheduled DSP time, while Stop(1.0f) or Stop(1) is a fade time.</remarks>
 		public override void Stop(double scheduledTime = 0, float releaseTimeOverride = 0f)
 		{
@@ -556,6 +570,8 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>Sets the master volume. A volume curve is applied, so the slider feels even.</summary>
+		/// <param name="newVolume">Slider volume, 0 to 1.</param>
 		public override void SetVolume(float newVolume)
 		{
 			//Use an exponential mapping of the volume slider.
@@ -563,15 +579,19 @@ namespace CLATR
 			volume = newVolume;
 		}
 
+		/// <inheritdoc/>
 		public override float GetVolume(){
 			return volume;
 		}
 
+		/// <summary>Sets <see cref="Intensity"/>, which fades layers in or out as needed.</summary>
+		/// <param name="newIntensity">Intensity, 0 to 100. Clamped.</param>
 		public override void SetIntensity(int newIntensity)
 		{
 			Intensity = newIntensity;
 		}
 
+		/// <summary>Stops the music, using the configured fade times.</summary>
 		public override void ResetPlayer()
         {
 			Stop();

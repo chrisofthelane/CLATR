@@ -8,6 +8,7 @@ using CLATR;
 using UnityEngine;
 using UnityEditor;
 
+/// <summary>Draws <see cref="OneShotSamplerLayer"/> fields in the Inspector.</summary>
 [CustomPropertyDrawer(typeof(OneShotSamplerLayer))]
 public class OneShotSamplerLayerDrawer : PropertyDrawer
 {
@@ -17,6 +18,7 @@ public class OneShotSamplerLayerDrawer : PropertyDrawer
 	Rect startingPosition;
 	float numberOfPropertyLines = 8.5f;
 
+    /// <inheritdoc/>
     public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
     {
 	    yOffset = 0.0f;
@@ -82,6 +84,7 @@ public class OneShotSamplerLayerDrawer : PropertyDrawer
 		EditorGUI.EndProperty(); 
     }
 
+    /// <inheritdoc/>
     public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
     {
 	    var totalNumPropertyLines = property.FindPropertyRelative("scaleVolumeWithIntensity").boolValue

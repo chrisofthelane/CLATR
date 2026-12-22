@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// A pool of sampler voices, created from a prefab, for playing overlapping sounds. Each play uses the next voice in turn; a voice can play in place, at a world position, or attached to another object.
+	/// </summary>
 	public class VoicePool : MonoBehaviour, IEventPitchModulationDestination, IPitchModulationDestination, IVolumeModulationDestination
 	{
 		/// <summary>
@@ -18,10 +21,19 @@ namespace CLATR
         [TextArea]
         private string implementationNotes;
 
+		/// <summary>
+		/// The prefab each voice is created from. It must have a <see cref="CLATRSampler"/> component.
+		/// </summary>
 		public GameObject voicePrefab;
 
+		/// <summary>
+		/// If true, the voice that will play next is stopped as soon as the previous voice starts, giving its release time to finish before it is reused. Needs at least two voices.
+		/// </summary>
 		public bool stopNextVoiceEarly;
 
+		/// <summary>
+		/// How many voices to create: the most sounds the pool can play at once. Read when the voices are created.
+		/// </summary>
 		public int maxVoices = 1;
 
 		List<VoicePoolVoice> voices = new List<VoicePoolVoice>();
@@ -78,6 +90,10 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>
+		/// The scene-root object that holds voices played at a world position, so they do not move with the pool. Created on first use and destroyed with the pool.
+		/// </summary>
+		/// <returns>The container's transform.</returns>
 		public Transform WorldPositionedVoiceContainer()
 		{
 			if (worldPositionedVoiceContainer == null)
@@ -128,6 +144,9 @@ namespace CLATR
 			return !applicationIsQuitting && gameObject.scene.isLoaded;
 		}
 
+		/// <summary>
+		/// Destroys any existing voices and creates <see cref="maxVoices"/> new ones from <see cref="voicePrefab"/>. Runs automatically in Awake, or on the first play; call it again after changing the prefab or voice count.
+		/// </summary>
 		public void InstantiateVoices()
 		{
 			//Remove any existing game objects created previously by VoicePool, and clear the list.
@@ -222,6 +241,12 @@ namespace CLATR
 			return true;
 		}
 
+		/// <summary>Plays the next voice in place, parented to the pool.</summary>
+		/// <param name="volume">Volume multiplier for this note, 0 to 1.</param>
+		/// <param name="pitch">Pitch multiplier for this note (1 = unchanged).</param>
+		/// <param name="scheduledTime">DSP time to start at. 0, or a time already past, plays now.</param>
+		/// <param name="looping">Whether this note loops.</param>
+		/// <param name="randomClipPosition">If true, start from a random point in the clip.</param>
 		public void Play(float volume = 1.0f, float pitch = 1.0f, double scheduledTime = 0.0, bool looping = false, bool randomClipPosition = false)
 		{
 			if (!PrepareNextVoice()) return;
@@ -237,6 +262,15 @@ namespace CLATR
 			SetupNextFreeVoice();
 		}
 
+		/// <summary>
+		/// Plays the next voice at a fixed world position. The voice doesn't move with the pool afterwards.
+		/// </summary>
+		/// <param name="worldPosition">Where to play the sound.</param>
+		/// <param name="volume">Volume multiplier for this note, 0 to 1.</param>
+		/// <param name="pitch">Pitch multiplier for this note (1 = unchanged).</param>
+		/// <param name="scheduledTime">DSP time to start at. 0, or a time already past, plays now.</param>
+		/// <param name="looping">Whether this note loops.</param>
+		/// <param name="randomClipPosition">If true, start from a random point in the clip.</param>
 		public void PlayAtWorldPosition(Vector3 worldPosition, float volume = 1.0f, float pitch = 1.0f, double scheduledTime = 0.0, bool looping = false, bool randomClipPosition = false)
 		{
 			if (!PrepareNextVoice()) return;
@@ -253,10 +287,16 @@ namespace CLATR
 		}
 
 		/// <summary>
-		/// Plays the next voice parented to another object, so it follows that object.
+		/// Plays the next voice parented to another object, so it follows that object. If <paramref name="objectToAttachTo"/> is null, plays in place instead.
 		/// </summary>
-		/// <remarks>The voice becomes a child of <paramref name="objectToAttachTo"/>. If that object is destroyed while the voice is
-		/// attached, the voice is destroyed with it (cutting the sound off); the pool replaces it with a fresh voice on a later play.</remarks>
+		/// <param name="objectToAttachTo">The object the voice follows.</param>
+		/// <param name="volume">Volume multiplier for this note, 0 to 1.</param>
+		/// <param name="pitch">Pitch multiplier for this note (1 = unchanged).</param>
+		/// <param name="scheduledTime">DSP time to start at. 0, or a time already past, plays now.</param>
+		/// <param name="looping">Whether this note loops.</param>
+		/// <param name="worldPositionStays">If true, the voice keeps its current world position when parented; otherwise it moves to the object.</param>
+		/// <param name="randomClipPosition">If true, start from a random point in the clip.</param>
+		/// <remarks>If the object is destroyed while the voice is attached, the voice is destroyed with it (cutting the sound off). The pool replaces it with a fresh voice on a later play.</remarks>
 		public void PlayOnObject(GameObject objectToAttachTo, float volume = 1.0f, float pitch = 1.0f, double scheduledTime = 0.0, bool looping = false, bool worldPositionStays = false, bool randomClipPosition = false)
 		{
 			if (objectToAttachTo == null)
@@ -278,6 +318,9 @@ namespace CLATR
 			SetupNextFreeVoice();
 		}
 
+		/// <summary>Stops every voice in the pool.</summary>
+		/// <param name="scheduledTime">DSP time to stop at. 0, or a time already past, stops now.</param>
+		/// <param name="releaseTimeOverride">Release time in seconds for this stop only. 0 uses each voice's envelope release.</param>
 		public void StopAllVoices(double scheduledTime = 0, float releaseTimeOverride = 0)
 		{
 			foreach (VoicePoolVoice voice in voices)
@@ -287,11 +330,15 @@ namespace CLATR
 			}
 		}
 
+		/// <summary>Sets the clip for the next play only, instead of the clip the voice would choose itself.</summary>
+		/// <param name="clip">The clip to play next.</param>
 		public void SetNextClip(AudioClip clip)
 		{
 			nextAudioClip = clip;
 		}
 
+		/// <summary>Whether any voice in the pool is playing.</summary>
+		/// <returns>True if at least one voice is playing.</returns>
 		public bool IsPlaying()
 		{
 			for (int i = 0; i < voices.Count; ++i)
@@ -344,6 +391,10 @@ namespace CLATR
 			return nextVoice != null && !nextVoice.IsDestroyed() ? nextVoice : null;
         }
 
+		/// <summary>
+		/// Registers an event-rate pitch modulator with every voice in the pool, including voices created later.
+		/// </summary>
+		/// <param name="modulator">The modulator to register.</param>
 		public void RegisterEventPitchModulator(CLATRModulator<float> modulator)
         {
 	        if (!eventPitchModulators.Contains(modulator)) eventPitchModulators.Add(modulator);
@@ -354,6 +405,10 @@ namespace CLATR
 			}
         }
 
+        /// <summary>
+        /// Registers a continuous pitch modulator with every voice in the pool, including voices created later.
+        /// </summary>
+        /// <param name="modulator">The modulator to register.</param>
         public void RegisterPitchModulator(CLATRModulator<float> modulator)
         {
 	        if (!pitchModulators.Contains(modulator)) pitchModulators.Add(modulator);
@@ -364,6 +419,10 @@ namespace CLATR
             }
         }
 
+        /// <summary>
+        /// Registers a continuous volume modulator with every voice in the pool, including voices created later.
+        /// </summary>
+        /// <param name="modulator">The modulator to register.</param>
         public void RegisterVolumeModulator(CLATRModulator<float> modulator)
         {         
 	        if (!volumeModulators.Contains(modulator)) volumeModulators.Add(modulator);
@@ -374,6 +433,8 @@ namespace CLATR
             }
         }
 
+        /// <summary>Removes an event-rate pitch modulator from every voice in the pool.</summary>
+        /// <param name="modulator">The modulator to remove.</param>
         public void UnregisterEventPitchModulator(CLATRModulator<float> modulator)
         {            
 	        eventPitchModulators.Remove(modulator);
@@ -384,6 +445,8 @@ namespace CLATR
             }
         }
 
+        /// <summary>Removes a continuous pitch modulator from every voice in the pool.</summary>
+        /// <param name="modulator">The modulator to remove.</param>
         public void UnregisterPitchModulator(CLATRModulator<float> modulator)
         {
 	        pitchModulators.Remove(modulator);
@@ -394,6 +457,8 @@ namespace CLATR
             }
         }
 
+        /// <summary>Removes a continuous volume modulator from every voice in the pool.</summary>
+        /// <param name="modulator">The modulator to remove.</param>
         public void UnregisterVolumeModulator(CLATRModulator<float> modulator)
         {
 	        volumeModulators.Remove(modulator);

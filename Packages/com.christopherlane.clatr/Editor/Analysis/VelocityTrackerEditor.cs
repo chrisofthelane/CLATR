@@ -10,6 +10,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="VelocityTracker"/>.</summary>
 [CustomEditor(typeof(VelocityTracker))]
 [CanEditMultipleObjects]
 public class VelocityTrackerEditor : Editor
@@ -37,6 +38,7 @@ public class VelocityTrackerEditor : Editor
 		statsVisibleProp = serializedObject.FindProperty("statsVisible");
 	}
 
+	/// <inheritdoc/>
 	public override void OnInspectorGUI()
     {
 		VelocityTracker myTracker = (VelocityTracker)target;      

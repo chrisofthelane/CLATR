@@ -9,6 +9,9 @@ using UnityEngine;
 
 namespace CLATR
 {
+	/// <summary>
+	/// An envelope settings component whose values are picked from ranges each time the envelope starts.
+	/// </summary>
 	[AddComponentMenu("CLATR/Envelopes/Ranged AHDSR Envelope Data Component")]
 	public class RangedAHDSREnvelopeDataComponent : AHDSREnvelopeDataComponent
 	{
@@ -20,14 +23,13 @@ namespace CLATR
 			rangedAHDSREnvelopeData.SetBaseEnvelopeData(base.envelopeData);
 		}
 
-		/// <summary>
-		/// <para>Gets new values in each range, based on either Range Position or Random. </para>      
-		/// </summary>
+		/// <summary>Picks new values within each range, at random or from the range position.</summary>
 		public override void UpdateValues()
         {
 	        rangedAHDSREnvelopeData.RerollRandomValues();
         }
 
+		/// <inheritdoc/>
 		public override float MaxValue()
         {
             return rangedAHDSREnvelopeData.MaxValue();

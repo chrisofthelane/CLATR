@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEditor;
 using CLATR;
 
+/// <summary>Custom Inspector for <see cref="AHDSRAudioEnvelope"/>.</summary>
 [CustomEditor(typeof(AHDSRAudioEnvelope))]
 [CanEditMultipleObjects]
 public class AHDSRAudioEnvelopeEditor : Editor
@@ -27,6 +28,7 @@ public class AHDSRAudioEnvelopeEditor : Editor
 		envelopeDataComponentProp = serializedObject.FindProperty("envelopeDataComponent");
     }
 
+    /// <inheritdoc/>
     public override void OnInspectorGUI()
     {
 	    AHDSRAudioEnvelope thisEnvelope = (AHDSRAudioEnvelope) target;
