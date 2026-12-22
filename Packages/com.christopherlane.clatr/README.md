@@ -1,4 +1,4 @@
-# CLATR Audio Tools
+# CLATR — Chris Lane Audio Tool Repo
 
 A script library of audio tools for Unity: samplers, envelopes, modulation, DSP,
 music playback, analysis, and audio triggers.

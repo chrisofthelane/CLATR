@@ -1,6 +1,6 @@
 # CLATR User Guide
 
-This guide covers the building blocks of CLATR (CL Audio Tools for Unity), how they
+This guide covers the building blocks of CLATR (Chris Lane Audio Tool Repo), how they
 fit together, and the timing rules that keep them sample-accurate. For
 installation, see the [README](../README.md). For what changed between versions,
 see the [CHANGELOG](../Packages/com.christopherlane.clatr/CHANGELOG.md).
