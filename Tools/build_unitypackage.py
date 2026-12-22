@@ -30,8 +30,8 @@ import pathlib
 import re
 import subprocess
 import sys
+import gzip
 import tarfile
-import time
 
 PACKAGE_DIR = pathlib.Path("Packages/com.christopherlane.clatr")
 OUTPUT_DIR = pathlib.Path("Build")
@@ -134,11 +134,21 @@ def add_bytes(tar, name, payload, mtime):
     tar.addfile(info, io.BytesIO(payload))
 
 
+# One fixed timestamp (2000-01-01 UTC) for every entry and the gzip header, so the same
+# files always give a byte-identical archive. The archives are committed, so a rebuild
+# with no changes must not show up as a change. SOURCE_DATE_EPOCH overrides it.
+FIXED_MTIME = 946684800
+
+
 def build(entries, output_path):
-    mtime = int(time.time())
+    mtime = int(os.environ.get("SOURCE_DATE_EPOCH", FIXED_MTIME))
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with tarfile.open(output_path, "w:gz", format=tarfile.GNU_FORMAT) as tar:
+    # gzip.GzipFile directly, not tarfile's "w:gz", which stamps the gzip header with
+    # the current time and the output file's name.
+    with open(output_path, "wb") as raw, \
+            gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=mtime) as gz, \
+            tarfile.open(fileobj=gz, mode="w", format=tarfile.GNU_FORMAT) as tar:
         for guid, import_path, meta_path, file_path in entries:
             add_bytes(tar, f"{guid}/pathname", import_path.encode("utf-8"), mtime)
             add_bytes(tar, f"{guid}/asset.meta", meta_path.read_bytes(), mtime)

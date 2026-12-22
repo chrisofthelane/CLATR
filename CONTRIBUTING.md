@@ -150,7 +150,8 @@ Consequences worth knowing:
   The builder refuses to run if any are missing — open the project in Unity to
   generate them first.
 - The archive imports to `Assets/CLATR/`. The build output lives in `Build/`, which
-  is ignored; it is attached to the GitHub Release rather than committed.
+  is committed (`release.py --commit` includes it in the release commit), and is also
+  attached to the GitHub Release.
 - The two routes install the same GUIDs, so they **cannot be used together** in one
   project. Installing both produces duplicate types and a GUID clash. Anyone
   switching between them must remove the old copy first, and this belongs in the
@@ -173,9 +174,11 @@ It writes a loose `CLATR/` folder (every file with its `.meta`) and
 
 It runs the C# compiler that ships inside a Unity install, with Unity's compiler
 settings, so it doesn't start Unity or need a license, and it takes about a second.
-By default it uses the Editor version of the development project. The DLLs are
-compiled against that Editor's API, so for a release, build with the oldest Editor
-the package supports (`"unity"` in package.json) by passing `--unity`.
+The DLLs are compiled against that Editor's API, so by default it uses the newest
+installed Editor of the oldest line the package supports (`"unity"` in package.json,
+currently 6000.3), so they use nothing newer Editors added. If none is installed it
+falls back to the development project's Editor and prints a note; install a 6000.3
+Editor before building a release. `--unity` picks a specific Editor.
 
 Consequences worth knowing:
 
