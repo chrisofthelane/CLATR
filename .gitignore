@@ -80,3 +80,7 @@ crashlytics-build.properties
 !/Build/
 !/Build/**/*.pdb
 !/Build/**/*.pdb.meta
+
+# Written by Unity 6000.3's Package Manager into ProjectSettings/. It's encoded and
+# undocumented, so it isn't committed.
+**/ProjectSettings/PackageManager.policy
